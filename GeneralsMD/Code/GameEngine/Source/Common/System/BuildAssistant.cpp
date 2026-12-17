@@ -30,6 +30,7 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "Common/GXCheats.h"
 
 #include "Common/BuildAssistant.h"
 #if defined(GENONLINE)
@@ -932,6 +933,11 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 																											 const Object *builderObject,
 																											 Player *player)
 {
+
+	// GXCHEAT: bypass soft terrain/path restrictions for the local human only.
+	// Keep the hard map-boundary check below intact.
+	if( player != nullptr && GXCheats::buildAnywhere( player ) )
+		options &= ~(TERRAIN_RESTRICTIONS | CLEAR_PATH);
 
 	/* You just can't never build off the map, regardless of options.  jba. */
 	Region3D mapExtent;
