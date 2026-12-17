@@ -881,7 +881,7 @@ Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition) const
 	if (speed > maxSpeed)
 		speed = maxSpeed;
 
-	return speed;
+	return speed * m_gxSpeedScale; // GXCHEAT:locomotor-speed
 }
 
 //-------------------------------------------------------------------------------------------------
