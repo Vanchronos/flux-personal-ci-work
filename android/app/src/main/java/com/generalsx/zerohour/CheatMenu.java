@@ -21,7 +21,10 @@ package com.generalsx.zerohour;
 
 // SIMPLE_TACTICAL_PALETTE_V1
 import android.app.Activity;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -78,6 +81,7 @@ final class CheatMenu {
     private static final int SET_TURRET_ACCURACY = 29;     // perfect tracking for vehicles / structures
     private static final int SET_BUILD_ANYWHERE_EXT = 30;  // relaxed terrain/path restrictions
     private static final int SET_STEALTH_DETECTION = 31;   // continually reveal enemy stealth units
+    private static final int SET_TURRET_DAMAGE_MULT = 32;   // turret / vehicle weapon damage multiplier
     private static final int SET_DAMAGE = 11;
     private static final int SET_FIRE_RATE = 12;
     private static final int SET_TOUGH = 13;
@@ -89,6 +93,11 @@ final class CheatMenu {
     private static final int QUERY_FLAGS = 1;
     private static final int QUERY_ENERGY_BONUS = 2;
     private static final int QUERY_SPEED_MULT = 3;
+    private static final int QUERY_TURRET_RANGE_MULT = 4;
+    private static final int QUERY_TURRET_DAMAGE_MULT = 5;
+    private static final int QUERY_TURRET_FIRE_SPEED_MULT = 6;
+    private static final int TURRET_MULT_MIN = 1;
+    private static final int TURRET_MULT_MAX = 10;
     private static final int SPEED_MULT_MIN = 1;
     private static final int SPEED_MULT_MAX = 8;
 
@@ -121,6 +130,8 @@ final class CheatMenu {
     private final List<boolean[]> sectionExpandedStates = new ArrayList<>();
     private final List<String> sectionTitles = new ArrayList<>();
     private final List<ToggleRow> toggleRows = new ArrayList<>();
+    private final List<QuickToggle> quickToggles = new ArrayList<>();
+    private View quickAccessView;
     private TextView statusText;
     private ToggleRow maxMoney;
     private ToggleRow freezeMoney;
@@ -140,8 +151,9 @@ final class CheatMenu {
     private ToggleRow npcStop;
     private ToggleRow autoHealUnits;
     private ToggleRow autoRepairAll;
-    private ToggleRow turretFireSpeed;
-    private ToggleRow turretRange;
+    private ValueSlider turretFireSpeedSlider;
+    private ValueSlider turretRangeSlider;
+    private ValueSlider turretDamageSlider;
     private ToggleRow turretDetection;
     private ToggleRow turretAccuracy;
     private ToggleRow stealthDetection;
@@ -352,6 +364,7 @@ final class CheatMenu {
             }
         }
         if (disableAllButton != null) disableAllButton.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        if (quickAccessView != null) quickAccessView.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (noteText != null) noteText.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (minimizeButton != null) {
             minimizeButton.setText(compactMode ? "+" : "−");
@@ -361,7 +374,7 @@ final class CheatMenu {
             ViewGroup.LayoutParams raw = panelRoot.getLayoutParams();
             if (raw instanceof RelativeLayout.LayoutParams) {
                 RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) raw;
-                params.height = compactMode ? dp(146) : expandedPanelHeight;
+                params.height = compactMode ? dp(76) : expandedPanelHeight;
                 panelRoot.setLayoutParams(params);
             }
             panelRoot.scrollTo(0, 0);
@@ -410,7 +423,7 @@ final class CheatMenu {
         toggleButton = new TextView(activity);
         toggleButton.setText("◆ CHEAT");
         toggleButton.setTextColor(Color.WHITE);
-        toggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        toggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         toggleButton.setTypeface(null, Typeface.BOLD);
         toggleButton.setGravity(Gravity.CENTER);
         toggleButton.setPadding(dp(6), 0, dp(6), 0);
@@ -422,7 +435,7 @@ final class CheatMenu {
         chip.setCornerRadius(dp(12));
         toggleButton.setBackground(chip);
         toggleButton.setElevation(dp(8));
-        RelativeLayout.LayoutParams buttonParams = new RelativeLayout.LayoutParams(dp(88), dp(36));
+        RelativeLayout.LayoutParams buttonParams = new RelativeLayout.LayoutParams(dp(100), dp(40));
         buttonParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
         buttonParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
         buttonParams.leftMargin = dp(8);
@@ -564,9 +577,10 @@ final class CheatMenu {
         elite = addToggle(R.string.cheat_elite, SET_ELITE);
         airAmmo = addToggle(R.string.cheat_air_ammo, SET_AIR_AMMO);
 
-        currentSection = addSection("TURRET & WEAPON CONTROL", false);
-        turretFireSpeed = addToggle("TURRET FIRE SPEED X3", SET_TURRET_FIRE_SPEED);
-        turretRange = addToggle("TURRET RANGE X2", SET_TURRET_RANGE);
+        currentSection = addSection("TURRET & WEAPON CONTROL", true);
+        turretRangeSlider = addValueSlider("TURRET RANGE", SET_TURRET_RANGE, QUERY_TURRET_RANGE_MULT);
+        turretDamageSlider = addValueSlider("TURRET DAMAGE", SET_TURRET_DAMAGE_MULT, QUERY_TURRET_DAMAGE_MULT);
+        turretFireSpeedSlider = addValueSlider("TURRET FIRE SPEED", SET_TURRET_FIRE_SPEED, QUERY_TURRET_FIRE_SPEED_MULT);
         turretDetection = addToggle("TURRET DETECTION X2", SET_TURRET_DETECTION);
         turretAccuracy = addToggle("PERFECT TRACKING (NO MISS)", SET_TURRET_ACCURACY);
 
@@ -583,6 +597,7 @@ final class CheatMenu {
         currentSection = addSection("INSTANT ACTIONS", false);
         addActionRow();
         currentSection = null;
+        addQuickAccess();
         addDisableAllButton();
 
         noteText = new TextView(activity);
@@ -602,13 +617,13 @@ final class CheatMenu {
         panelRoot.addView(panel);
         int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
         int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
-        int panelWidth = Math.min(dp(430), Math.max(dp(250), screenWidth - dp(100)));
-        expandedPanelHeight = Math.min(dp(620), Math.max(dp(250), screenHeight - dp(48)));
+        int panelWidth = Math.max(dp(240), screenWidth - dp(28));
+        expandedPanelHeight = Math.min(dp(720), Math.max(dp(360), screenHeight - dp(32)));
         RelativeLayout.LayoutParams panelParams =
             new RelativeLayout.LayoutParams(panelWidth, expandedPanelHeight);
         panelParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
         panelParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-        panelParams.leftMargin = dp(70);
+        panelParams.leftMargin = dp(8);
         panelParams.topMargin = dp(16);
         panelParams.bottomMargin = dp(16);
         panelRoot.setVisibility(View.GONE);
@@ -617,6 +632,222 @@ final class CheatMenu {
         updateEnergyLabel();
         updateSpeedMultLabel();
         refresh();
+    }
+
+
+    /** A hand-drawn 1x..10x slider, independent of Android's theme-specific SeekBar styling. */
+    private ValueSlider addValueSlider(String title, int setId, int queryId) {
+        ValueSlider slider = new ValueSlider(title, setId, queryId);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(3);
+        params.bottomMargin = dp(4);
+        addCurrentRow(slider.root, params);
+        return slider;
+    }
+
+    private final class ValueSlider {
+        final LinearLayout root;
+        final TextView valueText;
+        final SliderTrack track;
+        final int setId;
+        final int queryId;
+        int value = TURRET_MULT_MIN;
+
+        ValueSlider(String title, int setId, int queryId) {
+            this.setId = setId;
+            this.queryId = queryId;
+            root = new LinearLayout(activity);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setPadding(dp(10), dp(6), dp(10), dp(3));
+            GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { 0x3024CFE8, 0x18202E42 });
+            background.setCornerRadius(dp(9));
+            background.setStroke(dp(1), 0x553CC7E3);
+            root.setBackground(background);
+
+            LinearLayout header = new LinearLayout(activity);
+            header.setOrientation(LinearLayout.HORIZONTAL);
+            header.setGravity(Gravity.CENTER_VERTICAL);
+            TextView label = new TextView(activity);
+            label.setText(title);
+            label.setTextColor(0xFFE8F5FA);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            label.setTypeface(Typeface.DEFAULT_BOLD);
+            header.addView(label, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            valueText = makeChip("x1");
+            valueText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            setChipColor(valueText, COLOR_ACTION);
+            header.addView(valueText, new LinearLayout.LayoutParams(dp(58), dp(28)));
+            root.addView(header);
+
+            track = new SliderTrack(this);
+            root.addView(track, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(35)));
+            setValue(TURRET_MULT_MIN, false);
+        }
+
+        void setValue(int next, boolean send) {
+            int clamped = Math.max(TURRET_MULT_MIN, Math.min(TURRET_MULT_MAX, next));
+            boolean changed = clamped != value;
+            value = clamped;
+            valueText.setText("x" + value);
+            track.invalidate();
+            if (send && changed) set(setId, value);
+        }
+    }
+
+    /** Draws the slider track and thumb manually so it remains visible with the game theme. */
+    private final class SliderTrack extends View {
+        private final ValueSlider owner;
+        private final Paint basePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumbBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        SliderTrack(ValueSlider owner) {
+            super(activity);
+            this.owner = owner;
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            basePaint.setColor(0xFF23374A);
+            fillPaint.setColor(0xFF25CFE7);
+            tickPaint.setColor(0xFF7897A7);
+            thumbPaint.setColor(0xFFF1FCFF);
+            thumbBorderPaint.setColor(0xFF16B9D5);
+            thumbBorderPaint.setStyle(Paint.Style.STROKE);
+            thumbBorderPaint.setStrokeWidth(dp(2));
+            setClickable(true);
+            setFocusable(true);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = resolveSize(dp(280), widthMeasureSpec);
+            int height = resolveSize(dp(35), heightMeasureSpec);
+            setMeasuredDimension(width, height);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float left = dp(12);
+            float right = Math.max(left + dp(30), getWidth() - dp(12));
+            float y = getHeight() * 0.5f;
+            float ratio = (owner.value - TURRET_MULT_MIN) / (float)(TURRET_MULT_MAX - TURRET_MULT_MIN);
+            float thumbX = left + (right - left) * ratio;
+            float halfTrack = dp(3);
+            canvas.drawRoundRect(new RectF(left, y - halfTrack, right, y + halfTrack),
+                halfTrack, halfTrack, basePaint);
+            canvas.drawRoundRect(new RectF(left, y - halfTrack, thumbX, y + halfTrack),
+                halfTrack, halfTrack, fillPaint);
+            for (int i = 0; i < TURRET_MULT_MAX; i++) {
+                float tickX = left + (right - left) * i / (float)(TURRET_MULT_MAX - 1);
+                canvas.drawCircle(tickX, y, dp(2), tickPaint);
+            }
+            canvas.drawCircle(thumbX, y, dp(9), thumbPaint);
+            canvas.drawCircle(thumbX, y, dp(9), thumbBorderPaint);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE
+                    || action == MotionEvent.ACTION_UP) {
+                float left = dp(12);
+                float right = Math.max(left + dp(30), getWidth() - dp(12));
+                float ratio = Math.max(0f, Math.min(1f, (event.getX() - left) / (right - left)));
+                int value = TURRET_MULT_MIN + Math.round(ratio * (TURRET_MULT_MAX - TURRET_MULT_MIN));
+                owner.setValue(value, true);
+                if (action == MotionEvent.ACTION_DOWN) return true;
+                if (action == MotionEvent.ACTION_UP) {
+                    performClick();
+                    return true;
+                }
+                return true;
+            }
+            return action == MotionEvent.ACTION_CANCEL;
+        }
+
+        @Override public boolean performClick() {
+            super.performClick();
+            return true;
+        }
+    }
+
+    /** Quick shortcuts point at the real toggle rows, so state stays shared with each category. */
+    private void addQuickAccess() {
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(8), dp(7), dp(8), dp(8));
+        GradientDrawable background = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { 0xFF17384D, 0xFF111D2C });
+        background.setCornerRadius(dp(10));
+        background.setStroke(dp(1), 0xFF287F98);
+        box.setBackground(background);
+
+        TextView heading = new TextView(activity);
+        heading.setText("QUICK ACTIVATION");
+        heading.setTextColor(0xFF8DEEFF);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        heading.setPadding(dp(2), 0, 0, dp(5));
+        box.addView(heading);
+
+        quickToggles.add(new QuickToggle("MAX MONEY", maxMoney));
+        quickToggles.add(new QuickToggle("FAST BUILD", fastBuild));
+        quickToggles.add(new QuickToggle("NO COOLDOWN", noCooldown));
+        quickToggles.add(new QuickToggle("REVEAL MAP", revealMap));
+        quickToggles.add(new QuickToggle("PERFECT AIM", turretAccuracy));
+        quickToggles.add(new QuickToggle("STEALTH DETECT", stealthDetection));
+        for (int start = 0; start < quickToggles.size(); start += 3) {
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (start > 0) rowParams.topMargin = dp(5);
+            for (int i = start; i < Math.min(start + 3, quickToggles.size()); i++) {
+                QuickToggle quick = quickToggles.get(i);
+                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                    0, dp(42), 1f);
+                if (i > start) chipParams.leftMargin = dp(5);
+                row.addView(quick.chip, chipParams);
+            }
+            box.addView(row, rowParams);
+        }
+        quickAccessView = box;
+        // Header widgets occupy positions 0..2; place shortcuts before the long category list.
+        panel.addView(box, Math.min(3, panel.getChildCount()));
+        updateQuickToggleStates();
+    }
+
+    private final class QuickToggle {
+        final String title;
+        final ToggleRow target;
+        final TextView chip;
+
+        QuickToggle(String title, final ToggleRow target) {
+            this.title = title;
+            this.target = target;
+            chip = makeChip(title);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            chip.setMaxLines(2);
+            chip.setMinHeight(dp(42));
+            chip.setPadding(dp(3), dp(3), dp(3), dp(3));
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { target.toggle(); }
+            });
+            update();
+        }
+
+        void update() {
+            chip.setText((target.isOn() ? "✓ " : "") + title);
+            setChipColor(chip, target.isOn() ? COLOR_ON : COLOR_BUTTON);
+        }
+    }
+
+    private void updateQuickToggleStates() {
+        for (QuickToggle quick : quickToggles) quick.update();
     }
 
     /** One row: a label and a big colored ON / OFF chip. Tap anywhere on the row to flip it. */
@@ -656,11 +887,7 @@ final class CheatMenu {
             toggleRows.add(this);
 
             View.OnClickListener flip = new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    setOn(!on);
-                    set(id, on ? 1 : 0);
-                    updateActiveCount();
-                }
+                @Override public void onClick(View v) { toggle(); }
             };
             row.setOnClickListener(flip);
             chip.setOnClickListener(flip);
@@ -681,6 +908,15 @@ final class CheatMenu {
             setChipColor(chip, value ? COLOR_ON : COLOR_OFF);
             chip.setElevation(dp(value ? 4 : 1));
         }
+
+        void toggle() {
+            setOn(!on);
+            set(id, on ? 1 : 0);
+            updateActiveCount();
+            updateQuickToggleStates();
+        }
+
+        boolean isOn() { return on; }
 
         void disable() {
             setOn(false);
@@ -993,8 +1229,9 @@ final class CheatMenu {
         npcStop.setOn((flags & 32768) != 0);
         autoHealUnits.setOn((flags & 65536) != 0);
         autoRepairAll.setOn((flags & 131072) != 0);
-        turretFireSpeed.setOn((flags & 262144) != 0);
-        turretRange.setOn((flags & 524288) != 0);
+        turretRangeSlider.setValue(query(QUERY_TURRET_RANGE_MULT), false);
+        turretDamageSlider.setValue(query(QUERY_TURRET_DAMAGE_MULT), false);
+        turretFireSpeedSlider.setValue(query(QUERY_TURRET_FIRE_SPEED_MULT), false);
         turretDetection.setOn((flags & 1048576) != 0);
         turretAccuracy.setOn((flags & 2097152) != 0);
         buildAnywhereExt.setOn((flags & 4194304) != 0);
@@ -1002,6 +1239,7 @@ final class CheatMenu {
         updateEnergyLabel();
         updateSpeedMultLabel();
         updateActiveCount();
+        updateQuickToggleStates();
     }
 
     private int dp(int value) {

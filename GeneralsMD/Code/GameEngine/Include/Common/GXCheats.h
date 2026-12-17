@@ -74,9 +74,13 @@ namespace GXCheats
 		SET_SPEED_MULT = 28,         // value 1..8; one means normal speed
 		SET_TURRET_ACCURACY = 29,    // remove weapon scatter for local vehicles/structures
 		SET_BUILD_ANYWHERE_EXT = 30, // additional relaxed build placement mode
-		SET_STEALTH_DETECTION = 31   // continually reveal enemy stealth units in single-player
+		SET_STEALTH_DETECTION = 31,  // continually reveal enemy stealth units in single-player
+		SET_TURRET_DAMAGE_MULT = 32 // turret / vehicle weapon damage multiplier
 	};
-	enum QueryId { QUERY_AVAILABLE = 0, QUERY_FLAGS = 1, QUERY_ENERGY_BONUS = 2, QUERY_SPEED_MULT = 3 };
+	enum QueryId {
+		QUERY_AVAILABLE = 0, QUERY_FLAGS = 1, QUERY_ENERGY_BONUS = 2, QUERY_SPEED_MULT = 3,
+		QUERY_TURRET_RANGE_MULT = 4, QUERY_TURRET_DAMAGE_MULT = 5, QUERY_TURRET_FIRE_SPEED_MULT = 6
+	};
 
 	// Flag bits returned by query(QUERY_FLAGS).
 	enum FlagBit
@@ -104,6 +108,9 @@ namespace GXCheats
 	Int  getFlags();
 	Int  getEnergyBonus();
 	Int  getSpeedMult();
+	Int  getTurretRangeMultiplier();
+	Int  getTurretDamageMultiplier();
+	Int  getTurretFireSpeedMultiplier();
 
 	// 1 when a cheat can apply right now (a skirmish/campaign game is running), else 0.
 	Int  isAvailable();

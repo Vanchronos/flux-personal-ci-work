@@ -59,8 +59,9 @@ namespace
 	std::atomic<bool> s_npcStop( false );
 	std::atomic<bool> s_autoHealUnits( false );
 	std::atomic<bool> s_autoRepairAll( false );
-	std::atomic<bool> s_turretFireSpeed( false );
-	std::atomic<bool> s_turretRange( false );
+	std::atomic<int>  s_turretFireSpeed( 1 ); // normal rate at 1x; slider is 1x..10x
+	std::atomic<int>  s_turretRange( 1 );     // normal range at 1x; slider is 1x..10x
+	std::atomic<int>  s_turretDamage( 1 );    // normal damage at 1x; slider is 1x..10x
 	std::atomic<bool> s_turretDetection( false );
 	std::atomic<int>  s_speedMult( 1 );
 	std::atomic<bool> s_turretAccuracy( false );
@@ -124,8 +125,8 @@ Int getFlags()
 		| (s_npcStop ? FLAG_NPC_STOP : 0)
 		| (s_autoHealUnits ? FLAG_AUTO_HEAL_UNITS : 0)
 		| (s_autoRepairAll ? FLAG_AUTO_REPAIR_ALL : 0)
-		| (s_turretFireSpeed ? FLAG_TURRET_FIRE_SPEED : 0)
-		| (s_turretRange ? FLAG_TURRET_RANGE : 0)
+		| (s_turretFireSpeed.load() > 1 ? FLAG_TURRET_FIRE_SPEED : 0)
+		| (s_turretRange.load() > 1 ? FLAG_TURRET_RANGE : 0)
 		| (s_turretDetection ? FLAG_TURRET_DETECTION : 0)
 		| (s_turretAccuracy ? FLAG_TURRET_ACCURACY : 0)
 		| (s_buildAnywhereExt ? FLAG_BUILD_ANYWHERE_EXT : 0)
@@ -134,6 +135,9 @@ Int getFlags()
 
 Int getEnergyBonus() { return s_energyBonus; }
 Int getSpeedMult() { return s_speedMult; }
+Int getTurretRangeMultiplier() { return s_turretRange.load(); }
+Int getTurretDamageMultiplier() { return s_turretDamage.load(); }
+Int getTurretFireSpeedMultiplier() { return s_turretFireSpeed.load(); }
 
 // ------------------------------------------------------------------------------------------------
 // Only a skirmish or campaign game, never a LAN/online match, replay or the shell map.
@@ -175,8 +179,9 @@ void set( Int id, Int value )
 		case SET_NPC_STOP: s_npcStop = value != 0; break;
 		case SET_AUTO_HEAL_UNITS: s_autoHealUnits = value != 0; break;
 		case SET_AUTO_REPAIR_ALL: s_autoRepairAll = value != 0; break;
-		case SET_TURRET_FIRE_SPEED: s_turretFireSpeed = value != 0; break;
-		case SET_TURRET_RANGE: s_turretRange = value != 0; break;
+		case SET_TURRET_FIRE_SPEED: s_turretFireSpeed = value < 1 ? 1 : (value > 10 ? 10 : value); break;
+		case SET_TURRET_RANGE: s_turretRange = value < 1 ? 1 : (value > 10 ? 10 : value); break;
+		case SET_TURRET_DAMAGE_MULT: s_turretDamage = value < 1 ? 1 : (value > 10 ? 10 : value); break;
 		case SET_TURRET_DETECTION: s_turretDetection = value != 0; break;
 		case SET_SPEED_MULT: setSpeedMult( value ); break;
 		case SET_TURRET_ACCURACY: s_turretAccuracy = value != 0; break;
@@ -216,6 +221,9 @@ Int query( Int id )
 		case QUERY_FLAGS:        return getFlags();
 		case QUERY_ENERGY_BONUS: return getEnergyBonus();
 		case QUERY_SPEED_MULT: return getSpeedMult();
+		case QUERY_TURRET_RANGE_MULT: return getTurretRangeMultiplier();
+		case QUERY_TURRET_DAMAGE_MULT: return getTurretDamageMultiplier();
+		case QUERY_TURRET_FIRE_SPEED_MULT: return getTurretFireSpeedMultiplier();
 		default: return 0;
 	}
 }
@@ -263,20 +271,22 @@ void applyWeaponBonus( const Object *source, const Player *owner, WeaponBonus &b
 {
 	const bool vehicleOrStructure = source != nullptr
 		&& (source->isKindOf( KINDOF_VEHICLE ) || source->isKindOf( KINDOF_STRUCTURE ));
-	const bool turretFire = vehicleOrStructure && s_turretFireSpeed;
-	const bool turretRange = vehicleOrStructure && s_turretRange;
-	if( !(s_damage || s_fireRate || turretFire || turretRange) || !appliesTo( owner ) )
+	const int turretFireMultiplier = vehicleOrStructure ? s_turretFireSpeed.load() : 1;
+	const int turretRangeMultiplier = vehicleOrStructure ? s_turretRange.load() : 1;
+	const int turretDamageMultiplier = vehicleOrStructure ? s_turretDamage.load() : 1;
+	if( !(s_damage || s_fireRate || turretFireMultiplier > 1 || turretRangeMultiplier > 1 || turretDamageMultiplier > 1) || !appliesTo( owner ) )
 		return;
 	if( s_damage )
 		bonus.setField( WeaponBonus::DAMAGE, bonus.getField( WeaponBonus::DAMAGE ) * kDamageScale );
 	if( s_fireRate )
 		bonus.setField( WeaponBonus::RATE_OF_FIRE, bonus.getField( WeaponBonus::RATE_OF_FIRE ) * kFireRateScale );
-	// Avoid stacking two separate x3 fire-rate switches to x9. The existing general Fire Rate
-	// cheat already supplies x3 to this weapon; otherwise this turret-specific toggle supplies x3.
-	if( turretFire && !s_fireRate )
-		bonus.setField( WeaponBonus::RATE_OF_FIRE, bonus.getField( WeaponBonus::RATE_OF_FIRE ) * 3.0f );
-	if( turretRange )
-		bonus.setField( WeaponBonus::RANGE, bonus.getField( WeaponBonus::RANGE ) * 2.0f );
+	// The turret sliders multiply normal weapon values. Other combat cheats remain independent.
+	if( turretFireMultiplier > 1 )
+		bonus.setField( WeaponBonus::RATE_OF_FIRE, bonus.getField( WeaponBonus::RATE_OF_FIRE ) * (Real)turretFireMultiplier );
+	if( turretRangeMultiplier > 1 )
+		bonus.setField( WeaponBonus::RANGE, bonus.getField( WeaponBonus::RANGE ) * (Real)turretRangeMultiplier );
+	if( turretDamageMultiplier > 1 )
+		bonus.setField( WeaponBonus::DAMAGE, bonus.getField( WeaponBonus::DAMAGE ) * (Real)turretDamageMultiplier );
 }
 
 Real turretDetectionScale( const Object *object )
