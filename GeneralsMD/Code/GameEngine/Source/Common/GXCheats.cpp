@@ -24,6 +24,7 @@
 #include "Common/Money.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/Team.h"
 #include "Common/SpecialPowerType.h"
 #include "Common/KindOf.h"
 #include "GameLogic/ExperienceTracker.h"
@@ -32,6 +33,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/RankInfo.h"
 #include "GameLogic/Weapon.h"
@@ -60,6 +62,10 @@ namespace
 	std::atomic<bool> s_turretFireSpeed( false );
 	std::atomic<bool> s_turretRange( false );
 	std::atomic<bool> s_turretDetection( false );
+	std::atomic<int>  s_speedMult( 1 );
+	std::atomic<bool> s_turretAccuracy( false );
+	std::atomic<bool> s_buildAnywhereExt( false );
+	std::atomic<bool> s_stealthDetection( false );
 
 	// One-shot requests from the UI thread. They are carried out in update(), on the game thread,
 	// because changing a Player from the Android UI thread would race with the game logic.
@@ -92,6 +98,13 @@ void setEnergyBonus( Int kilowatts )
 	s_energyBonus = kilowatts;
 }
 
+void setSpeedMult( Int multiplier )
+{
+	if( multiplier < 1 ) multiplier = 1;
+	if( multiplier > 8 ) multiplier = 8;
+	s_speedMult = multiplier;
+}
+
 Int getFlags()
 {
 	return (s_maxMoney ? FLAG_MAX_MONEY : 0)
@@ -113,10 +126,14 @@ Int getFlags()
 		| (s_autoRepairAll ? FLAG_AUTO_REPAIR_ALL : 0)
 		| (s_turretFireSpeed ? FLAG_TURRET_FIRE_SPEED : 0)
 		| (s_turretRange ? FLAG_TURRET_RANGE : 0)
-		| (s_turretDetection ? FLAG_TURRET_DETECTION : 0);
+		| (s_turretDetection ? FLAG_TURRET_DETECTION : 0)
+		| (s_turretAccuracy ? FLAG_TURRET_ACCURACY : 0)
+		| (s_buildAnywhereExt ? FLAG_BUILD_ANYWHERE_EXT : 0)
+		| (s_stealthDetection ? FLAG_STEALTH_DETECTION : 0);
 }
 
 Int getEnergyBonus() { return s_energyBonus; }
+Int getSpeedMult() { return s_speedMult; }
 
 // ------------------------------------------------------------------------------------------------
 // Only a skirmish or campaign game, never a LAN/online match, replay or the shell map.
@@ -161,6 +178,10 @@ void set( Int id, Int value )
 		case SET_TURRET_FIRE_SPEED: s_turretFireSpeed = value != 0; break;
 		case SET_TURRET_RANGE: s_turretRange = value != 0; break;
 		case SET_TURRET_DETECTION: s_turretDetection = value != 0; break;
+		case SET_SPEED_MULT: setSpeedMult( value ); break;
+		case SET_TURRET_ACCURACY: s_turretAccuracy = value != 0; break;
+		case SET_BUILD_ANYWHERE_EXT: s_buildAnywhereExt = value != 0; break;
+		case SET_STEALTH_DETECTION: s_stealthDetection = value != 0; break;
 		case ACT_HEAL_REPAIR_ALL:
 			if( gameAllowsCheats() )
 				s_pendingHealRepairAll = true;
@@ -194,6 +215,7 @@ Int query( Int id )
 		case QUERY_AVAILABLE:    return isAvailable();
 		case QUERY_FLAGS:        return getFlags();
 		case QUERY_ENERGY_BONUS: return getEnergyBonus();
+		case QUERY_SPEED_MULT: return getSpeedMult();
 		default: return 0;
 	}
 }
@@ -221,7 +243,15 @@ Bool fastBuild( const Player *player )   { return s_fastBuild && appliesTo( play
 Bool energyFull( const Player *player )  { return s_energyFull && appliesTo( player ); }
 Int  energyBonus( const Player *player ) { return appliesTo( player ) ? (Int)s_energyBonus : 0; }
 Bool buildAnywhere( const Player *player ) { return s_buildAnywhere && appliesTo( player ); }
+Bool buildAnywhereExtended( const Player *player ) { return s_buildAnywhereExt && appliesTo( player ); }
 Bool noCooldown( const Player *player )  { return s_noCooldown && appliesTo( player ); }
+
+Bool perfectTurretAccuracy( const Object *object )
+{
+	return s_turretAccuracy && object != nullptr
+		&& (object->isKindOf( KINDOF_VEHICLE ) || object->isKindOf( KINDOF_STRUCTURE ))
+		&& appliesTo( object->getControllingPlayer() );
+}
 
 Bool healthBarsAlways()
 {
@@ -267,7 +297,10 @@ Real damageTakenScale( const Player *owner )
 // Things that have to be done to the player's objects themselves, a couple of times a second.
 static void upkeepObjects( Player *player )
 {
-	const Real speedScale = s_speed ? kSpeedScale : 1.0f; // written every time, so switching off restores 1.0
+	// A selected multiplier above 1x overrides the simple 1.5x speed toggle. At 1x the
+	// legacy speed toggle keeps its original 1.5x behavior; otherwise switching off restores 1.0.
+	const Int selectedSpeed = s_speedMult.load();
+	const Real speedScale = selectedSpeed > 1 ? static_cast<Real>(selectedSpeed) : (s_speed ? kSpeedScale : 1.0f);
 	const bool elite = s_elite;
 	const bool airAmmo = s_airAmmo;
 	const bool autoHealUnits = s_autoHealUnits;
@@ -327,6 +360,27 @@ void update( Player *player )
 		s_lastEnergyKey = 0;
 	}
 	s_lastFrame = now;
+
+	// Stealth Detection: refresh canonical detection state for enemy stealth updates. This keeps
+	// targets visible/attackable using the game's normal OBJECT_STATUS_DETECTED pipeline.
+	// It is limited to single-player by appliesTo() and only marks units that are not allied.
+	if( s_stealthDetection )
+	{
+		const UnsignedInt refreshFrames = (LOGICFRAMES_PER_SECOND / 4) > 0 ? (LOGICFRAMES_PER_SECOND / 4) : 1;
+		if( now % refreshFrames == 0 )
+		{
+			for( Object *target = TheGameLogic->getFirstObject(); target != nullptr; target = target->getNextObject() )
+			{
+				if( target->isEffectivelyDead() ) continue;
+				Player *owner = target->getControllingPlayer();
+				if( owner == nullptr || owner == player ) continue;
+				if( player->getRelationship( owner->getDefaultTeam() ) == ALLIES ) continue;
+				StealthUpdate *stealth = target->getStealth();
+				if( stealth != nullptr )
+					stealth->markAsDetected( refreshFrames + 2 );
+			}
+		}
+	}
 
 	// NPC Stop: temporarily disable all non-local player-owned objects (AI allies and enemies).
 	// Timed disable expires automatically shortly after OFF, avoiding permanent state changes.

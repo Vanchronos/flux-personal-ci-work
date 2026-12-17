@@ -936,13 +936,17 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 
 	// GXCHEAT: bypass soft terrain/path restrictions for the local human only.
 	// Keep the hard map-boundary check below intact.
-	if( player != nullptr && GXCheats::buildAnywhere( player ) )
+	if( player != nullptr && (GXCheats::buildAnywhere( player ) || GXCheats::buildAnywhereExtended( player )) )
 		options &= ~(TERRAIN_RESTRICTIONS | CLEAR_PATH);
 
 	/* You just can't never build off the map, regardless of options.  jba. */
 	Region3D mapExtent;
 	TheTerrainLogic->getMaximumPathfindExtent(&mapExtent);
-	if (!mapExtent.containsWithin(worldPos->asCoord2D())) {
+	// The extended toggle permits the exact map edge (inclusive bounds), but never lets a
+	// building center fall outside the pathfind extent.
+	const Bool allowEdgePlacement = player != nullptr && GXCheats::buildAnywhereExtended( player )
+		&& mapExtent.contains(worldPos->asCoord2D());
+	if (!mapExtent.containsWithin(worldPos->asCoord2D()) && !allowEdgePlacement) {
 		return LBC_RESTRICTED_TERRAIN;
 	}
 

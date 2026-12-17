@@ -74,6 +74,10 @@ final class CheatMenu {
     private static final int SET_TURRET_FIRE_SPEED = 25;
     private static final int SET_TURRET_RANGE = 26;
     private static final int SET_TURRET_DETECTION = 27;
+    private static final int SET_SPEED_MULT = 28;          // value 1..8 (1 = normal)
+    private static final int SET_TURRET_ACCURACY = 29;     // perfect tracking for vehicles / structures
+    private static final int SET_BUILD_ANYWHERE_EXT = 30;  // relaxed terrain/path restrictions
+    private static final int SET_STEALTH_DETECTION = 31;   // continually reveal enemy stealth units
     private static final int SET_DAMAGE = 11;
     private static final int SET_FIRE_RATE = 12;
     private static final int SET_TOUGH = 13;
@@ -84,6 +88,9 @@ final class CheatMenu {
     private static final int QUERY_AVAILABLE = 0;
     private static final int QUERY_FLAGS = 1;
     private static final int QUERY_ENERGY_BONUS = 2;
+    private static final int QUERY_SPEED_MULT = 3;
+    private static final int SPEED_MULT_MIN = 1;
+    private static final int SPEED_MULT_MAX = 8;
 
     private static final int ENERGY_STEP = 100;  // kW per tap on + / -
     private static final int ENERGY_MAX = 2000;
@@ -129,14 +136,19 @@ final class CheatMenu {
     private ToggleRow elite;
     private ToggleRow airAmmo;
     private ToggleRow buildAnywhere;
+    private ToggleRow buildAnywhereExt;
     private ToggleRow npcStop;
     private ToggleRow autoHealUnits;
     private ToggleRow autoRepairAll;
     private ToggleRow turretFireSpeed;
     private ToggleRow turretRange;
     private ToggleRow turretDetection;
+    private ToggleRow turretAccuracy;
+    private ToggleRow stealthDetection;
     private TextView energyLabel;
+    private TextView speedMultLabel;
     private int energyBonus;
+    private int speedMult = SPEED_MULT_MIN;
     private boolean nativeMissing;
 
     private final Runnable poll = new Runnable() {
@@ -289,6 +301,7 @@ final class CheatMenu {
                     return;
                 }
                 for (ToggleRow toggle : toggleRows) toggle.disable();
+                setSpeedMult(SPEED_MULT_MIN);
                 Toast.makeText(activity, "All toggles turned OFF", Toast.LENGTH_SHORT).show();
                 refresh();
             }
@@ -540,12 +553,14 @@ final class CheatMenu {
         fastBuild = addToggle(R.string.cheat_fast_build, SET_FAST_BUILD);
         noCooldown = addToggle(R.string.cheat_no_cooldown, SET_NO_COOLDOWN);
         buildAnywhere = addToggle(R.string.cheat_build_anywhere, SET_BUILD_ANYWHERE);
+        buildAnywhereExt = addToggle("BUILD ANYWHERE+ (UNEVEN / MAP EDGE)", SET_BUILD_ANYWHERE_EXT);
 
         currentSection = addSection("COMBAT ENHANCEMENTS", false);
         damage = addToggle(R.string.cheat_damage, SET_DAMAGE);
         fireRate = addToggle(R.string.cheat_fire_rate, SET_FIRE_RATE);
         tough = addToggle(R.string.cheat_tough, SET_TOUGH);
         speed = addToggle(R.string.cheat_speed, SET_SPEED);
+        addSpeedMultRow();
         elite = addToggle(R.string.cheat_elite, SET_ELITE);
         airAmmo = addToggle(R.string.cheat_air_ammo, SET_AIR_AMMO);
 
@@ -553,10 +568,12 @@ final class CheatMenu {
         turretFireSpeed = addToggle("TURRET FIRE SPEED X3", SET_TURRET_FIRE_SPEED);
         turretRange = addToggle("TURRET RANGE X2", SET_TURRET_RANGE);
         turretDetection = addToggle("TURRET DETECTION X2", SET_TURRET_DETECTION);
+        turretAccuracy = addToggle("PERFECT TRACKING (NO MISS)", SET_TURRET_ACCURACY);
 
         currentSection = addSection("MAP & INFORMATION", false);
         revealMap = addToggle(R.string.cheat_reveal_map, SET_REVEAL_MAP);
         healthBars = addToggle(R.string.cheat_health_bars, SET_HEALTH_BARS);
+        stealthDetection = addToggle("STEALTH DETECTION (ENEMY UNITS)", SET_STEALTH_DETECTION);
 
         currentSection = addSection("UNIT & AI CONTROL", false);
         npcStop = addToggle("NPC STOP (ALLY + ENEMY)", SET_NPC_STOP);
@@ -598,6 +615,7 @@ final class CheatMenu {
         parent.addView(panelRoot, panelParams);
         installPanelDrag(dragHandle);
         updateEnergyLabel();
+        updateSpeedMultLabel();
         refresh();
     }
 
@@ -709,6 +727,68 @@ final class CheatMenu {
         row.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(32)));
 
         addCurrentRow(row);
+    }
+
+    /** Unit speed selector, 1x..8x. The native side applies the value on its logic thread. */
+    private void addSpeedMultRow() {
+        LinearLayout header = new LinearLayout(activity);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(dp(44));
+        header.setPadding(dp(8), dp(3), dp(6), dp(3));
+
+        speedMultLabel = new TextView(activity);
+        speedMultLabel.setTextColor(Color.WHITE);
+        speedMultLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        header.addView(speedMultLabel, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView minus = makeChip("-");
+        setChipColor(minus, COLOR_BUTTON);
+        minus.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { setSpeedMult(speedMult - 1); }
+        });
+        LinearLayout.LayoutParams minusParams = new LinearLayout.LayoutParams(dp(40), dp(32));
+        minusParams.rightMargin = dp(6);
+        header.addView(minus, minusParams);
+
+        TextView plus = makeChip("+");
+        setChipColor(plus, COLOR_BUTTON);
+        plus.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { setSpeedMult(speedMult + 1); }
+        });
+        header.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(32)));
+        addCurrentRow(header);
+
+        for (int start = SPEED_MULT_MIN; start <= SPEED_MULT_MAX; start += 4) {
+            LinearLayout chips = new LinearLayout(activity);
+            chips.setOrientation(LinearLayout.HORIZONTAL);
+            chips.setPadding(dp(4), dp(1), dp(4), dp(3));
+            for (int n = start; n < start + 4 && n <= SPEED_MULT_MAX; n++) {
+                final int value = n;
+                TextView c = makeChip(n + "x");
+                setChipColor(c, COLOR_ACTION);
+                c.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { setSpeedMult(value); }
+                });
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(32), 1f);
+                cp.rightMargin = dp(4);
+                chips.addView(c, cp);
+            }
+            addCurrentRow(chips);
+        }
+    }
+
+    private void setSpeedMult(int value) {
+        speedMult = Math.max(SPEED_MULT_MIN, Math.min(SPEED_MULT_MAX, value));
+        set(SET_SPEED_MULT, speedMult);
+        updateSpeedMultLabel();
+    }
+
+    private void updateSpeedMultLabel() {
+        if (speedMultLabel != null) {
+            speedMultLabel.setText("UNIT SPEED  " + speedMult + "x");
+        }
     }
 
     /** Two one-shot buttons: add Generals points, and jump to the highest rank. */
@@ -895,6 +975,7 @@ final class CheatMenu {
         statusText.setTextColor(available != 0 ? 0xFF7FD99A : 0xFFFFB74D);
         int flags = query(QUERY_FLAGS);
         energyBonus = query(QUERY_ENERGY_BONUS);
+        speedMult = Math.max(SPEED_MULT_MIN, Math.min(SPEED_MULT_MAX, query(QUERY_SPEED_MULT)));
         maxMoney.setOn((flags & 1) != 0);
         freezeMoney.setOn((flags & 2) != 0);
         fastBuild.setOn((flags & 4) != 0);
@@ -915,7 +996,11 @@ final class CheatMenu {
         turretFireSpeed.setOn((flags & 262144) != 0);
         turretRange.setOn((flags & 524288) != 0);
         turretDetection.setOn((flags & 1048576) != 0);
+        turretAccuracy.setOn((flags & 2097152) != 0);
+        buildAnywhereExt.setOn((flags & 4194304) != 0);
+        stealthDetection.setOn((flags & 8388608) != 0);
         updateEnergyLabel();
+        updateSpeedMultLabel();
         updateActiveCount();
     }
 

@@ -70,9 +70,13 @@ namespace GXCheats
 		ACT_HEAL_REPAIR_ALL = 24,      // one-shot: fully heal local player's live objects
 		SET_TURRET_FIRE_SPEED = 25,  // 3x faster weapon fire on local vehicles/structures
 		SET_TURRET_RANGE = 26,       // 2x weapon range on local vehicles/structures
-		SET_TURRET_DETECTION = 27   // 2x vision/shroud clearing on local vehicles/structures
+		SET_TURRET_DETECTION = 27,   // 2x vision/shroud clearing on local vehicles/structures
+		SET_SPEED_MULT = 28,         // value 1..8; one means normal speed
+		SET_TURRET_ACCURACY = 29,    // remove weapon scatter for local vehicles/structures
+		SET_BUILD_ANYWHERE_EXT = 30, // additional relaxed build placement mode
+		SET_STEALTH_DETECTION = 31   // continually reveal enemy stealth units in single-player
 	};
-	enum QueryId { QUERY_AVAILABLE = 0, QUERY_FLAGS = 1, QUERY_ENERGY_BONUS = 2 };
+	enum QueryId { QUERY_AVAILABLE = 0, QUERY_FLAGS = 1, QUERY_ENERGY_BONUS = 2, QUERY_SPEED_MULT = 3 };
 
 	// Flag bits returned by query(QUERY_FLAGS).
 	enum FlagBit
@@ -83,7 +87,8 @@ namespace GXCheats
 		FLAG_ELITE = 4096, FLAG_AIR_AMMO = 8192, FLAG_BUILD_ANYWHERE = 16384,
 		FLAG_NPC_STOP = 32768, FLAG_AUTO_HEAL_UNITS = 65536, FLAG_AUTO_REPAIR_ALL = 131072,
 		FLAG_TURRET_FIRE_SPEED = 262144, FLAG_TURRET_RANGE = 524288,
-		FLAG_TURRET_DETECTION = 1048576
+		FLAG_TURRET_DETECTION = 1048576, FLAG_TURRET_ACCURACY = 2097152,
+		FLAG_BUILD_ANYWHERE_EXT = 4194304, FLAG_STEALTH_DETECTION = 8388608
 	};
 
 	// ---- from the Android UI thread (thread-safe; the engine applies them on its own thread) ----
@@ -98,6 +103,7 @@ namespace GXCheats
 
 	Int  getFlags();
 	Int  getEnergyBonus();
+	Int  getSpeedMult();
 
 	// 1 when a cheat can apply right now (a skirmish/campaign game is running), else 0.
 	Int  isAvailable();
@@ -123,6 +129,8 @@ namespace GXCheats
 	// Display only: true when health bars should be drawn on every unit.
 	Bool healthBarsAlways();
 	Bool buildAnywhere( const Player *player );
+	Bool buildAnywhereExtended( const Player *player );
+	Bool perfectTurretAccuracy( const Object *object );
 
 	// Once per logic frame for each player, from Player::update().
 	void update( Player *player );
