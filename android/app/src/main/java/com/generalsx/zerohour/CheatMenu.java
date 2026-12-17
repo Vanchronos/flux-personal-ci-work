@@ -923,7 +923,6 @@ final class CheatMenu {
             set(id, 0);
         }
 
-        boolean isOn() { return on; }
     }
 
     private ToggleRow addToggle(int labelRes, int id) {
