@@ -29,6 +29,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "Common/GXCheats.h"
 
 #define DEFINE_POWER_NAMES								// for PowerNames[]
 #define DEFINE_SHADOW_NAMES								// for TheShadowNames[]
@@ -1583,6 +1584,10 @@ Int ThingTemplate::calcCostToBuild( const Player* player) const
 //-------------------------------------------------------------------------------------------------
 Int ThingTemplate::calcTimeToBuild( const Player* player) const
 {
+	// GXCHEAT:fast-build-thing  GeneralsX @feature Android cheat menu: fast build, local human player only
+	if( GXCheats::fastBuild( player ) )
+		return 1;
+
 #if defined(GENONLINE)
 	// The build time is computed in base frames, so every logic frame rate truncates it like the base frame rate.
 	Int buildTime = ConvertFramesToBaseFramesReal(ConvertDurationFromSecsToFrames(getBuildTime()));
