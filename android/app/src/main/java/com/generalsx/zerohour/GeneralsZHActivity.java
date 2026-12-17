@@ -68,6 +68,13 @@ import java.io.OutputStream;
 
 public class GeneralsZHActivity extends SDLActivity {
 
+    // GXCHEAT: floating single-player cheat menu and JNI bridge into the engine.
+    private CheatMenu cheatMenu;
+
+    static native void nativeCheatSet(int id, int value);
+    static native int nativeCheatQuery(int id);
+
+
     private static final String TAG = "GeneralsZH";
 
     // GeneralsX @feature Android port 23/09/2026 Launch options from the Replay check
@@ -544,6 +551,11 @@ public class GeneralsZHActivity extends SDLActivity {
         // GeneralsX @bugfix Flux Build 10/11/2026 Tells the launcher a game is alive (DataScriptsManager).
         DataScriptsManager.holdGameLock(this);
         super.onCreate(savedInstanceState);
+
+        // GXCHEAT: mLayout is created by SDLActivity.onCreate().
+        if (mLayout != null && cheatMenu == null) {
+            cheatMenu = new CheatMenu(this, mLayout);
+        }
         applyImmersiveMode();
         // GeneralsX @feature Flux Build 16/11/2026 v1.4.5 12201 Control style (launcher): the Flux touch-button panel,
         // or ONA-style controls (OnaOverlayView) in its place. Either is a view inside this window; the fixed
