@@ -2217,9 +2217,10 @@ final class CheatMenu {
             int fabBorder;
             int[] fabColors;
             if (powerMode) {
-                fabBorder = Math.round(220 + 35 * pulse) << 24
-                    | Math.round(38 + 54 * pulse) << 16
-                    | Math.round(38 + 74 * pulse) << 8 | 0xFF;
+                fabBorder = 0xE8000000
+                    | Math.round(220 + 35 * pulse) << 16
+                    | Math.round(38 + 54 * pulse) << 8
+                    | Math.round(38 + 74 * pulse);
             } else {
                 fabBorder = rgbMode
                     ? Color.HSVToColor(new float[] { (float) ((System.currentTimeMillis() / 35L) % 360L), 0.72f, 1f })
