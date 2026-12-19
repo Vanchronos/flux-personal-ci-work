@@ -314,7 +314,7 @@ final class CheatMenu {
 
         final TextView heading = new TextView(activity);
         sectionHeadings.add(heading);
-        heading.setText((expanded[0] ? "›  " : "›  ") + titleText.toUpperCase(java.util.Locale.ROOT));
+        heading.setText((expanded[0] ? "▾  " : "▸  ") + titleText.toUpperCase(java.util.Locale.ROOT));
         heading.setTextColor(0xFFDFF7FF);
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         heading.setLetterSpacing(0.035f);
@@ -346,8 +346,7 @@ final class CheatMenu {
             @Override public void onClick(View v) {
                 expanded[0] = !expanded[0];
                 content.setVisibility(expanded[0] ? View.VISIBLE : View.GONE);
-                heading.setText("›  " + titleText.toUpperCase(java.util.Locale.ROOT));
-                heading.setRotation(expanded[0] ? 0f : 0f);
+                heading.setText((expanded[0] ? "▾  " : "▸  ") + titleText.toUpperCase(java.util.Locale.ROOT));
                 GradientDrawable updatedCard = new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[] { 0xB80B1A2B, 0xA8091422 });
@@ -444,6 +443,7 @@ final class CheatMenu {
         }
         for (int i = 0; i < sectionContents.size(); i++) {
             boolean show = !searching || sectionMatches[i];
+            sectionCards.get(i).setVisibility(show ? View.VISIBLE : View.GONE);
             sectionHeadings.get(i).setVisibility(show && !compactMode ? View.VISIBLE : View.GONE);
             sectionContents.get(i).setVisibility(show && (searching || sectionExpandedStates.get(i)[0]) && !compactMode
                 ? View.VISIBLE : View.GONE);
@@ -453,8 +453,8 @@ final class CheatMenu {
         if (disableAllButton != null) disableAllButton.setVisibility(searching || compactMode ? View.GONE : View.VISIBLE);
         if (noteText != null) noteText.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (rgbButton != null && rgbButton.getParent() != null) {
-            View footer = (View) rgbButton.getParent();
-            footer.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+            View footer = (View) rgbButton.getParent().getParent();
+            if (footer != null) footer.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -504,10 +504,29 @@ final class CheatMenu {
         int active = 0;
         for (ToggleRow row : toggleRows) if (row.isOn()) active++;
         if (activeCountText != null) {
-            activeCountText.setText("ACTIVE  " + active + "/" + toggleRows.size());
+            activeCountText.setText(active + "/" + toggleRows.size());
+            activeCountText.setContentDescription(active + " of " + toggleRows.size() + " cheats active");
+        }
+        for (int i = 0; i < sectionContents.size(); i++) {
+            int on = 0, total = 0;
+            for (ToggleRow row : toggleRows) {
+                if (row.sectionIndex == i) {
+                    total++;
+                    if (row.isOn()) on++;
+                }
+            }
+            if (i < sectionBadges.size()) {
+                if ("INSTANT ACTIONS".equals(sectionTitles.get(i))) {
+                    sectionBadges.get(i).setText("5 ACT");
+                    sectionBadges.get(i).setVisibility(View.VISIBLE);
+                } else {
+                    sectionBadges.get(i).setText(on + "/" + total);
+                    setChipColor(sectionBadges.get(i), on > 0 ? COLOR_ON : COLOR_ACTION);
+                }
+            }
         }
         if (toggleButton != null) {
-            toggleButton.setText("◆ CHEAT " + active);
+            toggleButton.setText("● CHEAT  " + active);
             toggleButton.setContentDescription("Open cheat menu. " + active + " active cheats");
             GradientDrawable floating = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
