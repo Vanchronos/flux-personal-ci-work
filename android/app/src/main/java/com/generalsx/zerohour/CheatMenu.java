@@ -536,6 +536,8 @@ final class CheatMenu {
         if (disableAllButton != null) disableAllButton.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (quickAccessView != null) quickAccessView.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (presetBar != null) presetBar.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        if (panelScroll != null) panelScroll.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        if (footerContainer != null) footerContainer.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (searchInput != null) searchInput.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (noteText != null) noteText.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (rgbButton != null && rgbButton.getParent() instanceof View) {
@@ -552,7 +554,7 @@ final class CheatMenu {
                 params.height = compactMode ? dp(76) : expandedPanelHeight;
                 panelRoot.setLayoutParams(params);
             }
-            panelRoot.scrollTo(0, 0);
+            if (panelScroll != null) panelScroll.scrollTo(0, 0);
             panelRoot.requestLayout();
         }
     }
@@ -795,12 +797,20 @@ final class CheatMenu {
         });
 
 
-        // Compact tactical categories. Existing ToggleRow objects and native IDs remain unchanged.
-        currentSection = addSection("ECONOMY & POWER", true);
+        // Match the preview's accordion order: weapon control first and expanded.
+        currentSection = addSection("TURRET & WEAPON CONTROL", true);
+        turretDetection = addToggle("TURRET DETECTION X2", SET_TURRET_DETECTION);
+        turretAccuracy = addToggle("PERFECT TRACKING (NO MISS)", SET_TURRET_ACCURACY);
+        turretRangeSlider = addValueSlider("TURRET RANGE", SET_TURRET_RANGE, QUERY_TURRET_RANGE_MULT);
+        turretDamageSlider = addValueSlider("TURRET DAMAGE", SET_TURRET_DAMAGE_MULT, QUERY_TURRET_DAMAGE_MULT);
+        turretFireSpeedSlider = addValueSlider("TURRET FIRE SPEED", SET_TURRET_FIRE_SPEED, QUERY_TURRET_FIRE_SPEED_MULT);
+
+        currentSection = addSection("ECONOMY & POWER", false);
         maxMoney = addToggle("MAX MONEY", SET_MAX_MONEY);
         freezeMoney = addToggle("FREEZE MONEY", SET_FREEZE_MONEY);
         energyFull = addToggle("FULL ENERGY", SET_ENERGY_FULL);
-        addEnergyRow();
+        energyBonusStepper = addValueSlider("ENERGY BONUS", SET_ENERGY_BONUS, QUERY_ENERGY_BONUS,
+            0, 2000, 100, new int[] { 0, 500, 1000, 2000 }, true, false);
 
         currentSection = addSection("BUILD & SUPPORT", false);
         fastBuild = addToggle("FAST BUILD", SET_FAST_BUILD);
@@ -813,16 +823,10 @@ final class CheatMenu {
         fireRate = addToggle("FIRE RATE", SET_FIRE_RATE);
         tough = addToggle("TOUGH", SET_TOUGH);
         speed = addToggle("SPEED", SET_SPEED);
-        addSpeedMultRow();
         elite = addToggle("ELITE", SET_ELITE);
         airAmmo = addToggle("AIR AMMO", SET_AIR_AMMO);
-
-        currentSection = addSection("TURRET & WEAPON CONTROL", true);
-        turretRangeSlider = addValueSlider("TURRET RANGE", SET_TURRET_RANGE, QUERY_TURRET_RANGE_MULT);
-        turretDamageSlider = addValueSlider("TURRET DAMAGE", SET_TURRET_DAMAGE_MULT, QUERY_TURRET_DAMAGE_MULT);
-        turretFireSpeedSlider = addValueSlider("TURRET FIRE SPEED", SET_TURRET_FIRE_SPEED, QUERY_TURRET_FIRE_SPEED_MULT);
-        turretDetection = addToggle("TURRET DETECTION X2", SET_TURRET_DETECTION);
-        turretAccuracy = addToggle("PERFECT TRACKING (NO MISS)", SET_TURRET_ACCURACY);
+        unitSpeedStepper = addValueSlider("UNIT SPEED", SET_SPEED_MULT, QUERY_SPEED_MULT,
+            1, 8, 1, new int[] { 1, 2, 4, 8 }, false, true);
 
         currentSection = addSection("MAP & INFORMATION", false);
         revealMap = addToggle(R.string.cheat_reveal_map, SET_REVEAL_MAP);
@@ -840,13 +844,22 @@ final class CheatMenu {
         addQuickAccess();
         addPresetBar();
 
+        footerContainer = new LinearLayout(activity);
+        footerContainer.setOrientation(LinearLayout.VERTICAL);
+        footerContainer.setPadding(dp(14), dp(7), dp(14), dp(8));
+        GradientDrawable footerBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { 0xA0050C16, 0xB80A1420 });
+        footerBg.setStroke(dp(1), 0x2238BDF8);
+        footerBg.setCornerRadius(dp(8));
+        footerContainer.setBackground(footerBg);
         noteText = new TextView(activity);
         noteText.setText("CRAFTED BY VANCHRONOS  •  SINGLE PLAYER");
         noteText.setTextColor(0xFF6C9CAA);
         noteText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         noteText.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
         noteText.setPadding(dp(2), dp(9), dp(2), dp(3));
-        panel.addView(noteText);
+        footerContainer.addView(noteText);
 
         LinearLayout appearanceRow = new LinearLayout(activity);
         appearanceRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -893,26 +906,19 @@ final class CheatMenu {
                 }
             });
         }
-        panel.addView(appearanceRow);
+        footerContainer.addView(appearanceRow);
+        panel.addView(footerContainer, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        panelRoot = new ScrollView(activity);
-        panelRoot.setFillViewport(false);
-        panelRoot.setClipToPadding(false);
-        panelRoot.setVerticalScrollBarEnabled(false);
-        panelRoot.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        panelRoot.setBackgroundColor(Color.TRANSPARENT);
-        panelRoot.addView(panel);
         int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
-        int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
-        int panelWidth = Math.max(dp(240), screenWidth - dp(28));
-        expandedPanelHeight = Math.max(dp(100), Math.min(dp(720), screenHeight - dp(32)));
+        int displayHeight = activity.getResources().getDisplayMetrics().heightPixels;
+        int availableHeight = parent.getHeight() > 0 ? parent.getHeight() : displayHeight;
+        int panelWidth = Math.min(dp(500), Math.max(dp(260), screenWidth - dp(24)));
+        expandedPanelHeight = Math.max(dp(180), Math.min(dp(720), availableHeight - dp(28)));
+        panelRoot = panel;
         RelativeLayout.LayoutParams panelParams =
             new RelativeLayout.LayoutParams(panelWidth, expandedPanelHeight);
-        panelParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
-        panelParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-        panelParams.leftMargin = dp(8);
-        panelParams.topMargin = dp(16);
-        panelParams.bottomMargin = dp(16);
+        panelParams.addRule(RelativeLayout.CENTER_IN_PARENT);
         panelRoot.setVisibility(View.GONE);
         parent.addView(panelRoot, panelParams);
         installPanelDrag(dragHandle);
