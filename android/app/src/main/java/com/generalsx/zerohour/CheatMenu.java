@@ -541,6 +541,17 @@ final class CheatMenu {
         installDragAndTap(toggleButton);
         parent.addView(toggleButton, buttonParams);
 
+        // Dim the game behind the panel, matching the supplied glass-overlay design.
+        scrimView = new View(activity);
+        scrimView.setBackgroundColor(0x99040A12);
+        scrimView.setVisibility(View.GONE);
+        scrimView.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closePanel(); }
+        });
+        RelativeLayout.LayoutParams scrimParams = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        parent.addView(scrimView, Math.min(1, parent.getChildCount()), scrimParams);
+
         panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable card = new GradientDrawable(
@@ -583,6 +594,13 @@ final class CheatMenu {
         LinearLayout topBar = new LinearLayout(activity);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brandMark = makeChip("V");
+        brandMark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        brandMark.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        styleHeaderButton(brandMark, 0xFF164A60, 0xFF2DDBF2);
+        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(dp(34), dp(36));
+        brandParams.rightMargin = dp(8);
+        topBar.addView(brandMark, brandParams);
         LinearLayout.LayoutParams dragParams = new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         topBar.addView(dragHandle, dragParams);
@@ -590,6 +608,14 @@ final class CheatMenu {
         LinearLayout headerControls = new LinearLayout(activity);
         headerControls.setOrientation(LinearLayout.HORIZONTAL);
         headerControls.setGravity(Gravity.CENTER_VERTICAL);
+        powerModeBadge = makeChip("POWER MODE");
+        powerModeBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
+        styleHeaderButton(powerModeBadge, 0xFF672C3C, 0xFFFF8297);
+        powerModeBadge.setVisibility(View.GONE);
+        LinearLayout.LayoutParams powerBadgeParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(28));
+        powerBadgeParams.rightMargin = dp(4);
+        headerControls.addView(powerModeBadge, powerBadgeParams);
         minimizeButton = makeChip("−");
         minimizeButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         styleHeaderButton(minimizeButton, COLOR_CYAN, 0xFF2BD5EC);
@@ -604,17 +630,17 @@ final class CheatMenu {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         panel.addView(topBar);
 
-        View accent = new View(activity);
+        accentBar = new View(activity);
         GradientDrawable accentShape = new GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
             new int[] { 0xFF2EE6F4, 0xFF31D59B, 0x0031D59B });
         accentShape.setCornerRadius(dp(2));
-        accent.setBackground(accentShape);
+        accentBar.setBackground(accentShape);
         LinearLayout.LayoutParams accentParams =
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
         accentParams.topMargin = dp(7);
         accentParams.bottomMargin = dp(8);
-        panel.addView(accent, accentParams);
+        panel.addView(accentBar, accentParams);
 
         LinearLayout statusRow = new LinearLayout(activity);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -642,6 +668,33 @@ final class CheatMenu {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         statusRowParams.bottomMargin = dp(7);
         panel.addView(statusRow, statusRowParams);
+
+        searchInput = new EditText(activity);
+        searchInput.setSingleLine(true);
+        searchInput.setTextColor(0xFFF0FAFF);
+        searchInput.setHintTextColor(0xFF7893A4);
+        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        searchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        searchInput.setHint("Search cheats (e.g. money, turret, speed)...");
+        searchInput.setContentDescription("Search cheats");
+        searchInput.setPadding(dp(12), dp(2), dp(12), dp(2));
+        GradientDrawable searchBg = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[] { 0xFF132638, 0xFF101B2B });
+        searchBg.setCornerRadius(dp(9));
+        searchBg.setStroke(dp(1), 0xFF2C667A);
+        searchInput.setBackground(searchBg);
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        searchParams.bottomMargin = dp(6);
+        panel.addView(searchInput, searchParams);
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                applySearchFilter(s.toString());
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
 
         minimizeButton.setContentDescription("Minimize or restore cheat panel");
         minimizeButton.setOnClickListener(new View.OnClickListener() {
@@ -704,8 +757,53 @@ final class CheatMenu {
         noteText.setTextColor(0xFF6C9CAA);
         noteText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         noteText.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
-        noteText.setPadding(dp(2), dp(9), dp(2), dp(2));
+        noteText.setPadding(dp(2), dp(9), dp(2), dp(3));
         panel.addView(noteText);
+
+        LinearLayout appearanceRow = new LinearLayout(activity);
+        appearanceRow.setOrientation(LinearLayout.HORIZONTAL);
+        appearanceRow.setGravity(Gravity.CENTER_VERTICAL);
+        appearanceRow.setPadding(0, dp(2), 0, dp(2));
+        rgbButton = makeChip("RGB ON");
+        rgbButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        rgbButton.setContentDescription("Toggle RGB color mode");
+        rgbButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                rgbMode = !rgbMode;
+                updateAppearanceControls();
+                updatePanelTheme();
+                Toast.makeText(activity, "RGB Mode: " + (rgbMode ? "ON" : "OFF"), Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams rgbParams = new LinearLayout.LayoutParams(dp(62), dp(30));
+        rgbParams.rightMargin = dp(5);
+        appearanceRow.addView(rgbButton, rgbParams);
+
+        TextView glassLabel = new TextView(activity);
+        glassLabel.setText("GLASS");
+        glassLabel.setTextColor(0xFF8CA9BA);
+        glassLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        glassLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams glassLabelParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        glassLabelParams.rightMargin = dp(5);
+        appearanceRow.addView(glassLabel, glassLabelParams);
+        for (final float alpha : new float[] { 0.72f, 0.84f, 0.96f }) {
+            final TextView alphaChip = makeChip(Math.round(alpha * 100) + "%");
+            alphaChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+            alphaChip.setContentDescription("Panel opacity " + Math.round(alpha * 100) + " percent");
+            LinearLayout.LayoutParams alphaParams = new LinearLayout.LayoutParams(0, dp(30), 1f);
+            alphaParams.leftMargin = dp(2);
+            appearanceRow.addView(alphaChip, alphaParams);
+            alphaChip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    panelOpacity = alpha;
+                    updateAppearanceControls();
+                    updatePanelTheme();
+                }
+            });
+        }
+        panel.addView(appearanceRow);
 
         panelRoot = new ScrollView(activity);
         panelRoot.setFillViewport(false);
@@ -728,6 +826,7 @@ final class CheatMenu {
         panelRoot.setVisibility(View.GONE);
         parent.addView(panelRoot, panelParams);
         installPanelDrag(dragHandle);
+        updateAppearanceControls();
         updateEnergyLabel();
         updateSpeedMultLabel();
         refresh();
@@ -895,7 +994,7 @@ final class CheatMenu {
             });
         }
         presetBar = bar;
-        panel.addView(bar, Math.min(4, panel.getChildCount()));
+        panel.addView(bar, Math.min(5, panel.getChildCount()));
     }
 
     private void applyPreset(String mode) {
@@ -1000,7 +1099,7 @@ final class CheatMenu {
         }
         quickAccessView = box;
         // Header widgets occupy positions 0..2; place shortcuts before the long category list.
-        panel.addView(box, Math.min(3, panel.getChildCount()));
+        panel.addView(box, Math.min(4, panel.getChildCount()));
         updateQuickToggleStates();
     }
 
