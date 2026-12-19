@@ -1535,8 +1535,8 @@ final class CheatMenu {
 
         void update() {
             boolean enabled = target != null && target.isOn();
-            chip.setText("•  " + title);
-            chip.setTextColor(enabled ? 0xFFEFFFFA : 0xFFC8DCE9);
+            chip.setText(title);
+            chip.setTextColor(enabled ? 0xFFECFFF8 : 0xFFC8DCE9);
             GradientDrawable background = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 enabled
@@ -1546,6 +1546,12 @@ final class CheatMenu {
             background.setStroke(dp(1), enabled ? 0xB834D399 : 0x4064A0C3);
             chip.setBackground(background);
             chip.setElevation(dp(0));
+            GradientDrawable dot = new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);
+            dot.setColor(enabled ? 0xFF34D399 : 0x738FB2C9);
+            dot.setSize(dp(6), dp(6));
+            chip.setCompoundDrawables(dot, null, null, null);
+            chip.setCompoundDrawablePadding(dp(4));
         }
     }
 
