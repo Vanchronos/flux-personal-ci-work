@@ -479,10 +479,12 @@ void BuildAssistant::buildObjectLineNow( Object *constructorObject, const ThingT
 //-------------------------------------------------------------------------------------------------
 struct SampleBuildData
 {
-	Region3D mapRegion;
-	Bool terrainRestricted; ///< one of the terrain tiles prevents building
-	Real hiZ;								///< highest sample point used
-	Real loZ;								///< lowest sample point used
+	Region3D mapRegion;       ///< terrain extent, used for the map-edge build margin
+	Region3D pathfindRegion;  ///< hard, valid pathfinding-grid bounds (upper edge is exclusive for cells)
+	Bool extendedBuildAnywhere; ///< bypass soft edge margin, but never leave valid map/grid bounds
+	Bool terrainRestricted;   ///< one of the terrain tiles prevents building
+	Real hiZ;                 ///< highest sample point used
+	Real loZ;                 ///< lowest sample point used
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -492,6 +494,19 @@ static void checkSampleBuildLocation( const Coord3D *samplePoint, void *userData
 {
 	TerrainType *terrain;
 	SampleBuildData *sampleData = (SampleBuildData *)userData;
+
+	// Never query terrain/pathfinding arrays with a sample outside the valid grid.
+	// The upper bound is exclusive because floor(hi / PATHFIND_CELL_SIZE) can be
+	// the first cell past the allocated array. The full footprint is checked before
+	// iterateFootprint(), too, so getGroundHeight() is never asked to sample off-map.
+	if( samplePoint->x < sampleData->pathfindRegion.lo.x ||
+			samplePoint->x >= sampleData->pathfindRegion.hi.x ||
+			samplePoint->y < sampleData->pathfindRegion.lo.y ||
+			samplePoint->y >= sampleData->pathfindRegion.hi.y )
+	{
+		sampleData->terrainRestricted = TRUE;
+		return;
+	}
 
 	// get the terrain tile here
 	terrain = TheTerrainVisual->getTerrainTile( samplePoint->x, samplePoint->y );
@@ -527,8 +542,10 @@ static void checkSampleBuildLocation( const Coord3D *samplePoint, void *userData
 	if( samplePoint->z > sampleData->hiZ )
 		sampleData->hiZ = samplePoint->z;
 
-	// too close to edge of map?
-	if (TheGlobalData->m_MinDistFromEdgeOfMapForBuild > 0.0f)
+	// BUILD ANYWHERE+ relaxes the configurable soft margin, but the hard grid
+	// bounds above and the whole-footprint check below remain in force.
+	if (!sampleData->extendedBuildAnywhere &&
+			TheGlobalData->m_MinDistFromEdgeOfMapForBuild > 0.0f)
 	{
 		if (samplePoint->x < sampleData->mapRegion.lo.x + TheGlobalData->m_MinDistFromEdgeOfMapForBuild ||
 				samplePoint->x > sampleData->mapRegion.hi.x - TheGlobalData->m_MinDistFromEdgeOfMapForBuild ||
@@ -934,21 +951,44 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 																											 Player *player)
 {
 
-	// GXCHEAT: bypass soft terrain/path restrictions for the local human only.
-	// Keep the hard map-boundary check below intact.
-	if( player != nullptr && (GXCheats::buildAnywhere( player ) || GXCheats::buildAnywhereExtended( player )) )
+	// Resolve the owner for cheat checks when a caller (for example line-build tiling)
+	// intentionally omits the explicit player argument. This keeps preview and execution
+	// on the same local-player/single-player policy without changing ordinary ownership rules.
+	Player *cheatPlayer = player;
+	if( cheatPlayer == nullptr && builderObject != nullptr )
+		cheatPlayer = builderObject->getControllingPlayer();
+
+	const Bool extendedBuildAnywhere = cheatPlayer != nullptr
+		&& GXCheats::buildAnywhereExtended( cheatPlayer );
+	const Bool normalBuildAnywhere = cheatPlayer != nullptr
+		&& GXCheats::buildAnywhere( cheatPlayer );
+
+	// BUILD ANYWHERE keeps its legacy broad terrain bypass. BUILD ANYWHERE+ is a safer
+	// placement mode: skip the movement-path check, but retain hard terrain checks for
+	// water, cliffs, impassable/restricted tiles, and allow only a small extra height range.
+	if( extendedBuildAnywhere )
+		options &= ~CLEAR_PATH;
+	else if( normalBuildAnywhere )
 		options &= ~(TERRAIN_RESTRICTIONS | CLEAR_PATH);
 
-	/* You just can't never build off the map, regardless of options.  jba. */
+	/* Never let the structure footprint leave the allocated pathfinding grid. */
 	Region3D mapExtent;
 	TheTerrainLogic->getMaximumPathfindExtent(&mapExtent);
-	// The extended toggle permits the exact map edge (inclusive bounds), but never lets a
-	// building center fall outside the pathfind extent.
-	const Bool allowEdgePlacement = player != nullptr && GXCheats::buildAnywhereExtended( player )
-		&& mapExtent.contains(worldPos->asCoord2D());
-	if (!mapExtent.containsWithin(worldPos->asCoord2D()) && !allowEdgePlacement) {
+	const Real footprintRadius = build != nullptr
+		? build->getTemplateGeometryInfo().getBoundingCircleRadius()
+		: 0.0f;
+	const Bool footprintInsideMap =
+		worldPos->x - footprintRadius >= mapExtent.lo.x &&
+		worldPos->x + footprintRadius <  mapExtent.hi.x &&
+		worldPos->y - footprintRadius >= mapExtent.lo.y &&
+		worldPos->y + footprintRadius <  mapExtent.hi.y;
+	if( !footprintInsideMap )
 		return LBC_RESTRICTED_TERRAIN;
-	}
+
+	// Normal placement still respects the strict center margin. EXT removes that
+	// center-only margin, but the preceding footprint check makes the edge safe.
+	if( !extendedBuildAnywhere && !mapExtent.containsWithin(worldPos->asCoord2D()) )
+		return LBC_RESTRICTED_TERRAIN;
 
 	// check shroud level
 	// This should be the first check, since returning other errors for shrouded areas could be used to game the system
@@ -1089,6 +1129,8 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 		//
 		SampleBuildData sampleData;
 		TheTerrainLogic->getExtent( &sampleData.mapRegion );
+		sampleData.pathfindRegion = mapExtent;
+		sampleData.extendedBuildAnywhere = extendedBuildAnywhere;
 		sampleData.terrainRestricted = FALSE;
 		sampleData.hiZ = terrainExtent.lo.z;  // note we set hi point to lowest point
 		sampleData.loZ = terrainExtent.hi.z;  // note we set lo point to highest point
@@ -1098,8 +1140,12 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 		                  checkSampleBuildLocation, &sampleData );
 		if( sampleData.terrainRestricted == TRUE )
 			return LBC_RESTRICTED_TERRAIN;
+		// BUILD ANYWHERE+ tolerates a modest additional height delta, not arbitrary slopes.
+		const Real allowedHeightVariation = TheGlobalData->m_allowedHeightVariationForBuilding
+			+ (extendedBuildAnywhere ? (0.5f * MAP_XY_FACTOR) : 0.0f);
+
 		// check if the height across the whole footprint area is too varied (not flat enough)
-		if( sampleData.hiZ - sampleData.loZ > TheGlobalData->m_allowedHeightVariationForBuilding )
+		if( sampleData.hiZ - sampleData.loZ > allowedHeightVariation )
 			return LBC_NOT_FLAT_ENOUGH;
 
 		// careful check at full res.
@@ -1108,7 +1154,7 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 		if( sampleData.terrainRestricted == TRUE )
 			return LBC_RESTRICTED_TERRAIN;
 		// check if the height across the whole footprint area is too varied (not flat enough)
-		if( sampleData.hiZ - sampleData.loZ > TheGlobalData->m_allowedHeightVariationForBuilding )
+		if( sampleData.hiZ - sampleData.loZ > allowedHeightVariation )
 			return LBC_NOT_FLAT_ENOUGH;
 
 	}
