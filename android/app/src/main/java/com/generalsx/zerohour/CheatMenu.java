@@ -857,7 +857,7 @@ final class CheatMenu {
         params.topMargin = dp(3);
         params.bottomMargin = dp(4);
         addCurrentRow(slider.root, params);
-        registerSearchable(slider.root, null, title + " turret range damage fire speed");
+        registerSearchable(slider.root, null, title + " " + subtitleFor(title));
         return slider;
     }
 
