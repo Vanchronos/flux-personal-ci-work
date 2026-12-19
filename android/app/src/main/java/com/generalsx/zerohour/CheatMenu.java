@@ -29,12 +29,16 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.ScrollView;
@@ -125,6 +129,15 @@ final class CheatMenu {
     private TextView disableAllButton;
     private TextView noteText;
     private View presetBar;
+    private View accentBar;
+    private View scrimView;
+    private EditText searchInput;
+    private TextView npcQuickButton;
+    private TextView rgbButton;
+    private TextView powerModeBadge;
+    private float panelOpacity = 0.84f;
+    private boolean rgbMode = true;
+    private final List<SearchableItem> searchableItems = new ArrayList<>();
     private int expandedPanelHeight;
     private boolean compactMode;
     private final List<LinearLayout> sectionContents = new ArrayList<>();
@@ -161,6 +174,9 @@ final class CheatMenu {
     private ToggleRow stealthDetection;
     private TextView energyLabel;
     private TextView speedMultLabel;
+    private final List<TextView> energyQuickChips = new ArrayList<>();
+    private final List<TextView> opacityChips = new ArrayList<>();
+    private final List<Float> opacityValues = new ArrayList<>();
     private int energyBonus;
     private int speedMult = SPEED_MULT_MIN;
     private boolean nativeMissing;
@@ -191,10 +207,13 @@ final class CheatMenu {
     void closePanel() {
         if (panelRoot != null) panelRoot.setVisibility(View.GONE);
         if (toggleButton != null) toggleButton.setVisibility(View.VISIBLE);
+        if (scrimView != null) scrimView.setVisibility(View.GONE);
+        HotkeyOverlayView.setCheatMenuOpen(false);
     }
 
     void destroy() {
         handler.removeCallbacks(poll);
+        HotkeyOverlayView.setCheatMenuOpen(false);
     }
 
     // ---- native bridge ----
@@ -291,6 +310,91 @@ final class CheatMenu {
         target.addView(row, params);
     }
 
+    private final class SearchableItem {
+        final View view;
+        final View companion;
+        final String text;
+        final int sectionIndex;
+
+        SearchableItem(View view, View companion, String text, int sectionIndex) {
+            this.view = view;
+            this.companion = companion;
+            this.text = text == null ? "" : text.toLowerCase(java.util.Locale.ROOT);
+            this.sectionIndex = sectionIndex;
+        }
+    }
+
+    private void registerSearchable(View view, View companion, String text) {
+        int sectionIndex = currentSection == null ? -1 : sectionContents.indexOf(currentSection);
+        searchableItems.add(new SearchableItem(view, companion, text, sectionIndex));
+    }
+
+    private String subtitleFor(String label) {
+        String key = label == null ? "" : label.toLowerCase(java.util.Locale.ROOT);
+        if (key.contains("max money")) return "Automatically fill funds";
+        if (key.contains("freeze money")) return "Money does not decrease";
+        if (key.contains("full energy") || key.contains("full power")) return "Power supply always full";
+        if (key.contains("fast build")) return "Build and train instantly";
+        if (key.contains("no cooldown")) return "General powers have no cooldown";
+        if (key.contains("build anywhere+")) return "Relaxed terrain and map-edge placement";
+        if (key.contains("build anywhere")) return "Build anywhere on the map";
+        if (key.contains("damage")) return "Increase unit or turret damage";
+        if (key.contains("fire rate")) return "Fire faster";
+        if (key.contains("tough")) return "Take less damage";
+        if (key.equals("speed")) return "Faster unit movement";
+        if (key.contains("unit speed")) return "Set movement speed from 1x to 8x";
+        if (key.contains("elite")) return "Automatic maximum veterancy";
+        if (key.contains("air ammo")) return "Aircraft never need to reload";
+        if (key.contains("turret detection")) return "Double turret detection range";
+        if (key.contains("perfect tracking")) return "Turrets never miss";
+        if (key.contains("reveal map")) return "Reveal the entire fog of war";
+        if (key.contains("health bars")) return "Show health bars for all units";
+        if (key.contains("stealth detection")) return "Detect enemy stealth units";
+        if (key.contains("npc stop")) return "Freeze all AI players in single-player";
+        if (key.contains("auto heal")) return "Automatically heal units";
+        if (key.contains("auto repair")) return "Automatically repair units and buildings";
+        if (key.contains("energy bonus") || key.contains("extra power")) return "Add power production in kilowatts";
+        if (key.contains("general points")) return "Add General points";
+        if (key.contains("max rank")) return "Set your General to the highest rank";
+        if (key.contains("repair")) return "Repair owned buildings";
+        if (key.contains("capture")) return "Capture nearby neutral structures instantly";
+        if (key.contains("heal")) return "Heal units and repair structures";
+        if (key.contains("turret range")) return "Multiply turret weapon range";
+        if (key.contains("turret fire speed")) return "Multiply turret rate of fire";
+        return "Toggle this cheat option";
+    }
+
+    private void applySearchFilter(String queryText) {
+        String q = queryText == null ? "" : queryText.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean searching = !q.isEmpty();
+        boolean[] sectionMatches = new boolean[sectionContents.size()];
+        for (SearchableItem item : searchableItems) {
+            boolean sectionNameMatches = item.sectionIndex >= 0
+                && item.sectionIndex < sectionTitles.size()
+                && sectionTitles.get(item.sectionIndex).toLowerCase(java.util.Locale.ROOT).contains(q);
+            boolean match = !searching || item.text.contains(q) || sectionNameMatches;
+            item.view.setVisibility(match ? View.VISIBLE : View.GONE);
+            if (item.companion != null) item.companion.setVisibility(match ? View.VISIBLE : View.GONE);
+            if (match && item.sectionIndex >= 0 && item.sectionIndex < sectionMatches.length) {
+                sectionMatches[item.sectionIndex] = true;
+            }
+        }
+        for (int i = 0; i < sectionContents.size(); i++) {
+            boolean show = !searching || sectionMatches[i];
+            sectionHeadings.get(i).setVisibility(show && !compactMode ? View.VISIBLE : View.GONE);
+            sectionContents.get(i).setVisibility(show && (searching || sectionExpandedStates.get(i)[0]) && !compactMode
+                ? View.VISIBLE : View.GONE);
+        }
+        if (quickAccessView != null) quickAccessView.setVisibility(searching || compactMode ? View.GONE : View.VISIBLE);
+        if (presetBar != null) presetBar.setVisibility(searching || compactMode ? View.GONE : View.VISIBLE);
+        if (disableAllButton != null) disableAllButton.setVisibility(searching || compactMode ? View.GONE : View.VISIBLE);
+        if (noteText != null) noteText.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        if (rgbButton != null && rgbButton.getParent() != null) {
+            View footer = (View) rgbButton.getParent();
+            footer.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        }
+    }
+
     /** Turns off toggle controls only. One-shot actions and the energy +/- amount are not executed. */
     private void addDisableAllButton() {
         TextView disableAll = makeChip("DISABLE ALL TOGGLES");
@@ -340,6 +444,8 @@ final class CheatMenu {
             activeCountText.setText("ACTIVE  " + active + "/" + toggleRows.size());
         }
         if (toggleButton != null) {
+            toggleButton.setText("◆ CHEAT " + active);
+            toggleButton.setContentDescription("Open cheat menu. " + active + " active cheats");
             GradientDrawable floating = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 active > 0
@@ -366,7 +472,12 @@ final class CheatMenu {
         }
         if (disableAllButton != null) disableAllButton.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (quickAccessView != null) quickAccessView.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        if (presetBar != null) presetBar.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        if (searchInput != null) searchInput.setVisibility(compactMode ? View.GONE : View.VISIBLE);
         if (noteText != null) noteText.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        if (rgbButton != null && rgbButton.getParent() instanceof View) {
+            ((View) rgbButton.getParent()).setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        }
         if (minimizeButton != null) {
             minimizeButton.setText(compactMode ? "+" : "−");
             minimizeButton.setContentDescription(compactMode ? "Restore cheat panel" : "Minimize cheat panel");
@@ -436,13 +547,24 @@ final class CheatMenu {
         chip.setCornerRadius(dp(12));
         toggleButton.setBackground(chip);
         toggleButton.setElevation(dp(8));
-        RelativeLayout.LayoutParams buttonParams = new RelativeLayout.LayoutParams(dp(100), dp(40));
+        RelativeLayout.LayoutParams buttonParams = new RelativeLayout.LayoutParams(dp(112), dp(40));
         buttonParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
         buttonParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
         buttonParams.leftMargin = dp(8);
         buttonParams.topMargin = dp(90);
         installDragAndTap(toggleButton);
         parent.addView(toggleButton, buttonParams);
+
+        // Dim the game behind the panel, matching the supplied glass-overlay design.
+        scrimView = new View(activity);
+        scrimView.setBackgroundColor(0x99040A12);
+        scrimView.setVisibility(View.GONE);
+        scrimView.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closePanel(); }
+        });
+        RelativeLayout.LayoutParams scrimParams = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        parent.addView(scrimView, Math.min(1, parent.getChildCount()), scrimParams);
 
         panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -486,6 +608,13 @@ final class CheatMenu {
         LinearLayout topBar = new LinearLayout(activity);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brandMark = makeChip("V");
+        brandMark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        brandMark.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        styleHeaderButton(brandMark, 0xFF164A60, 0xFF2DDBF2);
+        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(dp(34), dp(36));
+        brandParams.rightMargin = dp(8);
+        topBar.addView(brandMark, brandParams);
         LinearLayout.LayoutParams dragParams = new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         topBar.addView(dragHandle, dragParams);
@@ -493,6 +622,14 @@ final class CheatMenu {
         LinearLayout headerControls = new LinearLayout(activity);
         headerControls.setOrientation(LinearLayout.HORIZONTAL);
         headerControls.setGravity(Gravity.CENTER_VERTICAL);
+        powerModeBadge = makeChip("POWER MODE");
+        powerModeBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
+        styleHeaderButton(powerModeBadge, 0xFF672C3C, 0xFFFF8297);
+        powerModeBadge.setVisibility(View.GONE);
+        LinearLayout.LayoutParams powerBadgeParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(28));
+        powerBadgeParams.rightMargin = dp(4);
+        headerControls.addView(powerModeBadge, powerBadgeParams);
         minimizeButton = makeChip("−");
         minimizeButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         styleHeaderButton(minimizeButton, COLOR_CYAN, 0xFF2BD5EC);
@@ -507,17 +644,17 @@ final class CheatMenu {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         panel.addView(topBar);
 
-        View accent = new View(activity);
+        accentBar = new View(activity);
         GradientDrawable accentShape = new GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
             new int[] { 0xFF2EE6F4, 0xFF31D59B, 0x0031D59B });
         accentShape.setCornerRadius(dp(2));
-        accent.setBackground(accentShape);
+        accentBar.setBackground(accentShape);
         LinearLayout.LayoutParams accentParams =
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
         accentParams.topMargin = dp(7);
         accentParams.bottomMargin = dp(8);
-        panel.addView(accent, accentParams);
+        panel.addView(accentBar, accentParams);
 
         LinearLayout statusRow = new LinearLayout(activity);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -545,6 +682,33 @@ final class CheatMenu {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         statusRowParams.bottomMargin = dp(7);
         panel.addView(statusRow, statusRowParams);
+
+        searchInput = new EditText(activity);
+        searchInput.setSingleLine(true);
+        searchInput.setTextColor(0xFFF0FAFF);
+        searchInput.setHintTextColor(0xFF7893A4);
+        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        searchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        searchInput.setHint("Search cheats (e.g. money, turret, speed)...");
+        searchInput.setContentDescription("Search cheats");
+        searchInput.setPadding(dp(12), dp(2), dp(12), dp(2));
+        GradientDrawable searchBg = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[] { 0xFF132638, 0xFF101B2B });
+        searchBg.setCornerRadius(dp(9));
+        searchBg.setStroke(dp(1), 0xFF2C667A);
+        searchInput.setBackground(searchBg);
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        searchParams.bottomMargin = dp(6);
+        panel.addView(searchInput, searchParams);
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                applySearchFilter(s.toString());
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
 
         minimizeButton.setContentDescription("Minimize or restore cheat panel");
         minimizeButton.setOnClickListener(new View.OnClickListener() {
@@ -600,15 +764,61 @@ final class CheatMenu {
         currentSection = null;
         addQuickAccess();
         addPresetBar();
-        addDisableAllButton();
 
         noteText = new TextView(activity);
         noteText.setText("CRAFTED BY VANCHRONOS  •  SINGLE PLAYER");
         noteText.setTextColor(0xFF6C9CAA);
         noteText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         noteText.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
-        noteText.setPadding(dp(2), dp(9), dp(2), dp(2));
+        noteText.setPadding(dp(2), dp(9), dp(2), dp(3));
         panel.addView(noteText);
+
+        LinearLayout appearanceRow = new LinearLayout(activity);
+        appearanceRow.setOrientation(LinearLayout.HORIZONTAL);
+        appearanceRow.setGravity(Gravity.CENTER_VERTICAL);
+        appearanceRow.setPadding(0, dp(2), 0, dp(2));
+        rgbButton = makeChip("RGB ON");
+        rgbButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        rgbButton.setContentDescription("Toggle RGB color mode");
+        rgbButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                rgbMode = !rgbMode;
+                updateAppearanceControls();
+                updatePanelTheme();
+                Toast.makeText(activity, "RGB Mode: " + (rgbMode ? "ON" : "OFF"), Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams rgbParams = new LinearLayout.LayoutParams(dp(62), dp(30));
+        rgbParams.rightMargin = dp(5);
+        appearanceRow.addView(rgbButton, rgbParams);
+
+        TextView glassLabel = new TextView(activity);
+        glassLabel.setText("GLASS");
+        glassLabel.setTextColor(0xFF8CA9BA);
+        glassLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        glassLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams glassLabelParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        glassLabelParams.rightMargin = dp(5);
+        appearanceRow.addView(glassLabel, glassLabelParams);
+        for (final float alpha : new float[] { 0.72f, 0.84f, 0.96f }) {
+            final TextView alphaChip = makeChip(Math.round(alpha * 100) + "%");
+            alphaChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+            alphaChip.setContentDescription("Panel opacity " + Math.round(alpha * 100) + " percent");
+            LinearLayout.LayoutParams alphaParams = new LinearLayout.LayoutParams(0, dp(30), 1f);
+            alphaParams.leftMargin = dp(2);
+            appearanceRow.addView(alphaChip, alphaParams);
+            opacityChips.add(alphaChip);
+            opacityValues.add(alpha);
+            alphaChip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    panelOpacity = alpha;
+                    updateAppearanceControls();
+                    updatePanelTheme();
+                }
+            });
+        }
+        panel.addView(appearanceRow);
 
         panelRoot = new ScrollView(activity);
         panelRoot.setFillViewport(false);
@@ -620,7 +830,7 @@ final class CheatMenu {
         int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
         int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
         int panelWidth = Math.max(dp(240), screenWidth - dp(28));
-        expandedPanelHeight = Math.min(dp(720), Math.max(dp(360), screenHeight - dp(32)));
+        expandedPanelHeight = Math.max(dp(100), Math.min(dp(720), screenHeight - dp(32)));
         RelativeLayout.LayoutParams panelParams =
             new RelativeLayout.LayoutParams(panelWidth, expandedPanelHeight);
         panelParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
@@ -631,8 +841,12 @@ final class CheatMenu {
         panelRoot.setVisibility(View.GONE);
         parent.addView(panelRoot, panelParams);
         installPanelDrag(dragHandle);
+        updateAppearanceControls();
         updateEnergyLabel();
         updateSpeedMultLabel();
+        updatePanelTheme();
+        updateActiveCount();
+        applySearchFilter("");
         refresh();
     }
 
@@ -645,6 +859,7 @@ final class CheatMenu {
         params.topMargin = dp(3);
         params.bottomMargin = dp(4);
         addCurrentRow(slider.root, params);
+        registerSearchable(slider.root, null, title + " " + subtitleFor(title));
         return slider;
     }
 
@@ -654,6 +869,7 @@ final class CheatMenu {
         final SliderTrack track;
         final int setId;
         final int queryId;
+        final List<TextView> quickChips = new ArrayList<>();
         int value = TURRET_MULT_MIN;
 
         ValueSlider(String title, int setId, int queryId) {
@@ -685,9 +901,49 @@ final class CheatMenu {
             header.addView(valueText, new LinearLayout.LayoutParams(dp(58), dp(28)));
             root.addView(header);
 
+            LinearLayout controls = new LinearLayout(activity);
+            controls.setOrientation(LinearLayout.HORIZONTAL);
+            controls.setGravity(Gravity.CENTER_VERTICAL);
+            TextView minus = makeChip("−");
+            minus.setContentDescription("Decrease " + title);
+            setChipColor(minus, COLOR_BUTTON);
+            minus.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { setValue(value - 1, true); }
+            });
+            LinearLayout.LayoutParams stepParams = new LinearLayout.LayoutParams(dp(34), dp(32));
+            stepParams.rightMargin = dp(4);
+            controls.addView(minus, stepParams);
+
             track = new SliderTrack(this);
-            root.addView(track, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(35)));
+            controls.addView(track, new LinearLayout.LayoutParams(0, dp(35), 1f));
+
+            TextView plus = makeChip("+");
+            plus.setContentDescription("Increase " + title);
+            setChipColor(plus, COLOR_BUTTON);
+            plus.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { setValue(value + 1, true); }
+            });
+            LinearLayout.LayoutParams plusParams = new LinearLayout.LayoutParams(dp(34), dp(32));
+            plusParams.leftMargin = dp(4);
+            controls.addView(plus, plusParams);
+            root.addView(controls);
+
+            LinearLayout jumps = new LinearLayout(activity);
+            jumps.setOrientation(LinearLayout.HORIZONTAL);
+            jumps.setPadding(0, dp(1), 0, dp(3));
+            for (final int jump : new int[] { 1, 3, 5, 10 }) {
+                TextView chip = makeChip(jump + "x");
+                chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+                LinearLayout.LayoutParams jumpParams = new LinearLayout.LayoutParams(0, dp(26), 1f);
+                jumpParams.leftMargin = dp(2);
+                jumpParams.rightMargin = dp(2);
+                jumps.addView(chip, jumpParams);
+                quickChips.add(chip);
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { setValue(jump, true); }
+                });
+            }
+            root.addView(jumps);
             setValue(TURRET_MULT_MIN, false);
         }
 
@@ -695,8 +951,13 @@ final class CheatMenu {
             int clamped = Math.max(TURRET_MULT_MIN, Math.min(TURRET_MULT_MAX, next));
             boolean changed = clamped != value;
             value = clamped;
-            valueText.setText("x" + value);
+            valueText.setText(value + "x");
+            valueText.setContentDescription("Current value " + value + " times");
             track.invalidate();
+            for (int i = 0; i < quickChips.size(); i++) {
+                int jump = new int[] { 1, 3, 5, 10 }[i];
+                setChipColor(quickChips.get(i), value == jump ? COLOR_ON : COLOR_BUTTON);
+            }
             if (send && changed) set(setId, value);
         }
     }
@@ -798,7 +1059,7 @@ final class CheatMenu {
             });
         }
         presetBar = bar;
-        panel.addView(bar, Math.min(4, panel.getChildCount()));
+        panel.addView(bar);
     }
 
     private void applyPreset(String mode) {
@@ -806,29 +1067,43 @@ final class CheatMenu {
             Toast.makeText(activity, R.string.cheat_status_unavailable, Toast.LENGTH_SHORT).show();
             return;
         }
-        String[] enabled;
-        int newSpeed, newRange, newDamage, newFire, newEnergy;
+
+        // Presets use stable native IDs, never display labels. This keeps them working
+        // when Android selects a locale-specific resource file.
+        final int[] enabledIds;
+        final int newSpeed, newRange, newDamage, newFire, newEnergy;
         if ("SKIRMISH".equals(mode)) {
-            enabled = new String[] { "MAX MONEY", "FAST BUILD", "NO COOLDOWN", "REVEAL MAP",
-                "PERFECT TRACKING (NO MISS)", "STEALTH DETECTION (ENEMY UNITS)" };
+            enabledIds = new int[] {
+                SET_MAX_MONEY, SET_FAST_BUILD, SET_NO_COOLDOWN, SET_REVEAL_MAP,
+                SET_TURRET_ACCURACY, SET_STEALTH_DETECTION
+            };
             newSpeed = 1; newRange = 2; newDamage = 2; newFire = 2; newEnergy = 500;
         } else if ("SANDBOX".equals(mode)) {
-            enabled = new String[] { "MAX MONEY", "FREEZE MONEY", "FULL ENERGY", "FAST BUILD",
-                "NO COOLDOWN", "BUILD ANYWHERE", "BUILD ANYWHERE+ (UNEVEN / MAP EDGE)",
-                "REVEAL MAP", "HEALTH BARS", "ELITE", "AUTO REPAIR UNITS / BUILDINGS" };
+            enabledIds = new int[] {
+                SET_MAX_MONEY, SET_FREEZE_MONEY, SET_ENERGY_FULL, SET_FAST_BUILD,
+                SET_NO_COOLDOWN, SET_BUILD_ANYWHERE, SET_BUILD_ANYWHERE_EXT,
+                SET_REVEAL_MAP, SET_HEALTH_BARS, SET_ELITE, SET_AUTO_REPAIR_ALL
+            };
             newSpeed = 3; newRange = 5; newDamage = 5; newFire = 5; newEnergy = 2000;
         } else if ("STEALTH".equals(mode)) {
-            enabled = new String[] { "REVEAL MAP", "STEALTH DETECTION (ENEMY UNITS)",
-                "PERFECT TRACKING (NO MISS)", "TURRET DETECTION X2", "AIR AMMO" };
+            enabledIds = new int[] {
+                SET_REVEAL_MAP, SET_STEALTH_DETECTION, SET_TURRET_ACCURACY,
+                SET_TURRET_DETECTION, SET_AIR_AMMO
+            };
             newSpeed = 2; newRange = 3; newDamage = 1; newFire = 2; newEnergy = 0;
         } else {
-            enabled = new String[0];
+            // RESET ALL
+            enabledIds = new int[0];
             newSpeed = 1; newRange = 1; newDamage = 1; newFire = 1; newEnergy = 0;
         }
+
         for (ToggleRow row : toggleRows) {
             boolean turnOn = false;
-            for (String label : enabled) {
-                if (row.matchesPresetLabel(label)) { turnOn = true; break; }
+            for (int enabledId : enabledIds) {
+                if (row.id == enabledId) {
+                    turnOn = true;
+                    break;
+                }
             }
             row.setOn(turnOn);
             set(row.id, turnOn ? 1 : 0);
@@ -872,6 +1147,20 @@ final class CheatMenu {
         quickToggles.add(new QuickToggle("REVEAL MAP", revealMap));
         quickToggles.add(new QuickToggle("PERFECT AIM", turretAccuracy));
         quickToggles.add(new QuickToggle("STEALTH DETECT", stealthDetection));
+
+        npcQuickButton = makeChip("⚡ NPC STOP (ALLY + ENEMY)  •  OFF");
+        npcQuickButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        npcQuickButton.setMaxLines(1);
+        npcQuickButton.setContentDescription("Toggle NPC STOP for allies and enemies");
+        setChipColor(npcQuickButton, 0xFF5B3940);
+        LinearLayout.LayoutParams npcParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
+        npcParams.bottomMargin = dp(6);
+        box.addView(npcQuickButton, npcParams);
+        npcQuickButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { npcStop.toggle(); }
+        });
+
         for (int start = 0; start < quickToggles.size(); start += 3) {
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -889,7 +1178,7 @@ final class CheatMenu {
         }
         quickAccessView = box;
         // Header widgets occupy positions 0..2; place shortcuts before the long category list.
-        panel.addView(box, Math.min(3, panel.getChildCount()));
+        panel.addView(box, Math.min(4, panel.getChildCount()));
         updateQuickToggleStates();
     }
 
@@ -937,8 +1226,8 @@ final class CheatMenu {
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight(dp(44));
-            row.setPadding(dp(8), dp(3), dp(6), dp(3));
+            row.setMinimumHeight(dp(52));
+            row.setPadding(dp(8), dp(4), dp(6), dp(4));
             GradientDrawable rowCard = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[] { 0x2032A9CC, 0x120C1C2B });
@@ -947,12 +1236,28 @@ final class CheatMenu {
             row.setBackground(rowCard);
             row.setClickable(true);
 
+            LinearLayout labelStack = new LinearLayout(activity);
+            labelStack.setOrientation(LinearLayout.VERTICAL);
+            labelStack.setGravity(Gravity.CENTER_VERTICAL);
             TextView label = new TextView(activity);
             label.setText(labelText);
             label.setTextColor(0xFFE8EEF5);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            label.setPadding(dp(2), dp(2), dp(4), dp(2));
-            row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            label.setTypeface(Typeface.DEFAULT_BOLD);
+            label.setMaxLines(2);
+            label.setPadding(dp(2), 0, dp(4), 0);
+            labelStack.addView(label, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView subtitle = new TextView(activity);
+            subtitle.setText(subtitleFor(labelText.toString()));
+            subtitle.setTextColor(0xFF829EAF);
+            subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+            subtitle.setMaxLines(2);
+            subtitle.setPadding(dp(2), dp(1), dp(4), 0);
+            labelStack.addView(subtitle, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(labelStack, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             chip = makeChip("OFF");
             chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -974,6 +1279,7 @@ final class CheatMenu {
             dividerParams.topMargin = dp(1);
             dividerParams.bottomMargin = dp(1);
             addCurrentRow(divider, dividerParams);
+            registerSearchable(row, divider, labelText.toString() + " " + subtitleFor(labelText.toString()));
         }
 
         void setOn(boolean value) {
@@ -988,13 +1294,10 @@ final class CheatMenu {
             set(id, on ? 1 : 0);
             updateActiveCount();
             updateQuickToggleStates();
+            updatePanelTheme();
         }
 
         boolean isOn() { return on; }
-
-        boolean matchesPresetLabel(String label) {
-            return labelText != null && labelText.toString().equalsIgnoreCase(label);
-        }
 
         void disable() {
             setOn(false);
@@ -1040,6 +1343,30 @@ final class CheatMenu {
         row.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(32)));
 
         addCurrentRow(row);
+        registerSearchable(row, null, "energy bonus extra power power production");
+        LinearLayout jumps = new LinearLayout(activity);
+        jumps.setOrientation(LinearLayout.HORIZONTAL);
+        jumps.setPadding(dp(4), dp(1), dp(4), dp(3));
+        final int[] amounts = { 0, 500, 1000, 2000 };
+        for (final int amount : amounts) {
+            TextView chip = makeChip(amount == 0 ? "0" : "+" + amount);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(28), 1f);
+            p.leftMargin = dp(2);
+            p.rightMargin = dp(2);
+            jumps.addView(chip, p);
+            energyQuickChips.add(chip);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    energyBonus = amount;
+                    set(SET_ENERGY_BONUS, energyBonus);
+                    updateEnergyLabel();
+                }
+            });
+        }
+        addCurrentRow(jumps);
+        registerSearchable(jumps, null, "energy bonus extra power 0 500 1000 2000");
+        updateEnergyLabel();
     }
 
     /** Unit speed selector, 1x..8x. The native side applies the value on its logic thread. */
@@ -1072,6 +1399,7 @@ final class CheatMenu {
         });
         header.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(32)));
         addCurrentRow(header);
+        registerSearchable(header, null, "unit speed movement speed multiplier");
 
         for (int start = SPEED_MULT_MIN; start <= SPEED_MULT_MAX; start += 4) {
             LinearLayout chips = new LinearLayout(activity);
@@ -1089,6 +1417,7 @@ final class CheatMenu {
                 chips.addView(c, cp);
             }
             addCurrentRow(chips);
+            registerSearchable(chips, null, "unit speed movement speed multiplier");
         }
     }
 
@@ -1128,6 +1457,7 @@ final class CheatMenu {
         row.addView(rank, new LinearLayout.LayoutParams(0, dp(36), 1f));
 
         addCurrentRow(row);
+        registerSearchable(row, null, "general points max rank");
 
         // One-shot engine action; no fake toggle/state is shown.
         LinearLayout repairRow = new LinearLayout(activity);
@@ -1140,6 +1470,7 @@ final class CheatMenu {
         });
         repairRow.addView(repair, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
         addCurrentRow(repairRow);
+        registerSearchable(repairRow, null, "repair buildings");
 
         LinearLayout captureRow = new LinearLayout(activity);
         captureRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1151,6 +1482,7 @@ final class CheatMenu {
         });
         captureRow.addView(instantCapture, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
         addCurrentRow(captureRow);
+        registerSearchable(captureRow, null, "instant capture");
 
         LinearLayout healRepairRow = new LinearLayout(activity);
         healRepairRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1162,6 +1494,7 @@ final class CheatMenu {
         });
         healRepairRow.addView(healRepair, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
         addCurrentRow(healRepairRow);
+        registerSearchable(healRepairRow, null, "heal repair all units buildings");
     }
 
     /** A one-shot action; the engine applies it on its own thread. Tells the player if it could not run. */
@@ -1182,7 +1515,13 @@ final class CheatMenu {
     }
 
     private void updateEnergyLabel() {
-        energyLabel.setText(activity.getString(R.string.cheat_energy_bonus, energyBonus));
+        if (energyLabel != null) {
+            energyLabel.setText(activity.getString(R.string.cheat_energy_bonus, energyBonus));
+        }
+        for (int i = 0; i < energyQuickChips.size(); i++) {
+            int amount = new int[] { 0, 500, 1000, 2000 }[i];
+            setChipColor(energyQuickChips.get(i), energyBonus == amount ? COLOR_ON : COLOR_BUTTON);
+        }
     }
 
     private TextView makeChip(String text) {
@@ -1269,6 +1608,8 @@ final class CheatMenu {
         } else {
             panelRoot.setVisibility(View.VISIBLE);
             if (toggleButton != null) toggleButton.setVisibility(View.GONE);
+            if (scrimView != null) scrimView.setVisibility(View.VISIBLE);
+            HotkeyOverlayView.setCheatMenuOpen(true);
             refresh();
         }
     }
@@ -1318,21 +1659,63 @@ final class CheatMenu {
         updateSpeedMultLabel();
         updateActiveCount();
         updateQuickToggleStates();
+        updateEnergyLabel();
         updatePanelTheme();
+        if (searchInput != null) applySearchFilter(searchInput.getText().toString());
+    }
+
+    private void updateAppearanceControls() {
+        if (rgbButton != null) {
+            rgbButton.setText(rgbMode ? "RGB ON" : "RGB OFF");
+            setChipColor(rgbButton, rgbMode ? COLOR_ACTION : COLOR_BUTTON);
+        }
+        for (int i = 0; i < opacityChips.size(); i++) {
+            setChipColor(opacityChips.get(i),
+                Math.abs(panelOpacity - opacityValues.get(i)) < 0.01f ? COLOR_ON : COLOR_BUTTON);
+        }
     }
 
     private void updatePanelTheme() {
         if (panel == null || npcStop == null) return;
         boolean powerMode = npcStop.isOn();
-        GradientDrawable card = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            powerMode
-                ? new int[] { 0xF24A1723, 0xF1120B16 }
-                : new int[] { 0xF21A2940, 0xF10A1222 });
-        card.setStroke(dp(1), powerMode ? COLOR_POWER_RED : COLOR_CYAN);
+        int alpha = Math.round(panelOpacity * 255f);
+        int[] colors = powerMode
+            ? new int[] { Color.argb(alpha, 74, 23, 35), Color.argb(alpha, 18, 11, 22) }
+            : new int[] { Color.argb(alpha, 26, 41, 64), Color.argb(alpha, 10, 18, 34) };
+        int borderColor = powerMode ? COLOR_POWER_RED : COLOR_CYAN;
+        if (rgbMode && !powerMode) {
+            float hue = (float) ((System.currentTimeMillis() / 35L) % 360L);
+            borderColor = Color.HSVToColor(new float[] { hue, 0.78f, 1.0f });
+        }
+        GradientDrawable card = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
+        card.setStroke(dp(1), borderColor);
         card.setCornerRadius(dp(16));
         panel.setBackground(card);
-        if (statusText != null) statusText.setTextColor(powerMode ? 0xFFFF8796 : 0xFF7FD99A);
+
+        if (accentBar != null) {
+            int accentA = powerMode ? 0xFFFF526C : (rgbMode
+                ? Color.HSVToColor(new float[] { (float) ((System.currentTimeMillis() / 35L) % 360L), 0.8f, 1.0f })
+                : COLOR_CYAN);
+            int accentB = powerMode ? 0xFF9C3150 : (rgbMode
+                ? Color.HSVToColor(new float[] { (float) (((System.currentTimeMillis() / 35L) + 115L) % 360L), 0.75f, 1.0f })
+                : 0xFF31D59B);
+            GradientDrawable bar = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { accentA, accentB, 0x0031D59B });
+            bar.setCornerRadius(dp(2));
+            accentBar.setBackground(bar);
+        }
+        if (powerModeBadge != null) powerModeBadge.setVisibility(powerMode ? View.VISIBLE : View.GONE);
+        if (npcQuickButton != null) {
+            npcQuickButton.setText(powerMode
+                ? "⚡ NPC STOP (ALLY + ENEMY)  •  POWER ON"
+                : "⚡ NPC STOP (ALLY + ENEMY)  •  OFF");
+            setChipColor(npcQuickButton, powerMode ? COLOR_POWER_RED : 0xFF5B3940);
+        }
+        if (statusText != null) {
+            statusText.setTextColor(powerMode ? 0xFFFF8796
+                : (query(QUERY_AVAILABLE) != 0 ? 0xFF7FD99A : 0xFFFFB74D));
+        }
+        updateAppearanceControls();
     }
 
     private int dp(int value) {
