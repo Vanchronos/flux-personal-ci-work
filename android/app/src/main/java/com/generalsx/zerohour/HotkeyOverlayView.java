@@ -46,6 +46,7 @@ final class HotkeyOverlayView extends View {
     // GeneralsX @feature Flux Build 22/10/2026 The one overlay instance, for the hardware
     // mouse/keyboard auto-hide orchestrator (GeneralsZHActivity) to reach.
     private static HotkeyOverlayView sAttached;
+    private static volatile boolean sCheatMenuOpen = false;
 
     // GeneralsX @feature Flux Build 22/10/2026 True while a hardware mouse or keyboard is
     // connected: real pointing hardware owns the screen, so the whole overlay is hidden.
@@ -165,7 +166,7 @@ final class HotkeyOverlayView extends View {
     // there (its editor, the menu poll), but draws and takes no keys. Since v1.4.5 the chat button and the gear
     // are fixed buttons (InGameHud).
     private boolean keysHidden() {
-        return (this.menuUp || !this.config.enabled) && !this.isEditMode;
+        return sCheatMenuOpen || ((this.menuUp || !this.config.enabled) && !this.isEditMode);
     }
 
     // GeneralsX @feature Flux Build 11/11/2026 A Ctrl / Shift / Alt key (TouchControlConfig key list) always
@@ -291,6 +292,18 @@ final class HotkeyOverlayView extends View {
 
     static HotkeyOverlayView getAttached() {
         return sAttached;
+    }
+
+    /** The cheat panel temporarily owns the screen, so hide touch hotkeys while it is open. */
+    static void setCheatMenuOpen(boolean open) {
+        sCheatMenuOpen = open;
+        HotkeyOverlayView view = sAttached;
+        if (view != null) {
+            view.post(() -> {
+                if (open) view.cancelActivePress();
+                view.invalidate();
+            });
+        }
     }
 
     /**
