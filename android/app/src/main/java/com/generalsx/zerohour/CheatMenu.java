@@ -143,6 +143,7 @@ final class CheatMenu {
     private TextView powerModeBadge;
     private float panelOpacity = 0.84f;
     private boolean rgbMode = true;
+    private int lastThemePowerMode = -1;
     private final List<SearchableItem> searchableItems = new ArrayList<>();
     private int expandedPanelHeight;
     private boolean compactMode;
@@ -1471,6 +1472,9 @@ final class CheatMenu {
         private final FrameLayout switchControl;
         private final View switchThumb;
         private boolean on;
+        private boolean styleInitialized;
+        private boolean lastStyledOn;
+        private boolean lastStyledPowerMode;
 
         ToggleRow(int labelRes, final int id) { this(activity.getText(labelRes), id); }
 
@@ -1550,6 +1554,10 @@ final class CheatMenu {
         }
 
         void applyMode(boolean powerMode) {
+            if (styleInitialized && lastStyledOn == on && lastStyledPowerMode == powerMode) return;
+            styleInitialized = true;
+            lastStyledOn = on;
+            lastStyledPowerMode = powerMode;
             int background = on
                 ? (powerMode ? 0x423F1A2B : 0x59204F4B)
                 : 0x70203043;
@@ -1587,6 +1595,10 @@ final class CheatMenu {
             updateActiveCount();
             updateQuickToggleStates();
             updatePanelTheme();
+            handler.removeCallbacks(rgbAnimation);
+            if (rgbMode && isPanelShown() && npcStop != null && !npcStop.isOn()) {
+                handler.postDelayed(rgbAnimation, 90);
+            }
         }
 
         boolean isOn() { return on; }
@@ -2002,25 +2014,29 @@ final class CheatMenu {
             accentBar.setBackground(bar);
         }
         if (powerModeBadge != null) powerModeBadge.setVisibility(powerMode ? View.VISIBLE : View.GONE);
-        if (npcQuickButton != null) {
-            npcQuickButton.setText("⚡  NPC STOP (ALLY + ENEMY)");
-            npcQuickButton.setTextColor(powerMode ? 0xFFFFCDD5 : 0xFFE6F3FC);
+        int powerState = powerMode ? 1 : 0;
+        if (lastThemePowerMode != powerState) {
+            lastThemePowerMode = powerState;
+            if (npcQuickButton != null) {
+                npcQuickButton.setText("⚡  NPC STOP (ALLY + ENEMY)");
+                npcQuickButton.setTextColor(powerMode ? 0xFFFFCDD5 : 0xFFE6F3FC);
+            }
+            if (npcQuickState != null) {
+                npcQuickState.setText(powerMode ? "POWER ON" : "OFF");
+                setChipColor(npcQuickState, powerMode ? COLOR_POWER_RED : COLOR_BUTTON);
+            }
+            if (npcQuickContainer != null) {
+                GradientDrawable npcBg = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    powerMode
+                        ? new int[] { 0xB84A1723, 0xA0180B16 }
+                        : new int[] { 0xB61A2635, 0x8C111A27 });
+                npcBg.setCornerRadius(dp(10));
+                npcBg.setStroke(dp(1), powerMode ? 0xB8FB7185 : 0x557C3E50);
+                npcQuickContainer.setBackground(npcBg);
+            }
+            for (ToggleRow row : toggleRows) row.applyMode(powerMode);
         }
-        if (npcQuickState != null) {
-            npcQuickState.setText(powerMode ? "POWER ON" : "OFF");
-            setChipColor(npcQuickState, powerMode ? COLOR_POWER_RED : COLOR_BUTTON);
-        }
-        if (npcQuickContainer != null) {
-            GradientDrawable npcBg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                powerMode
-                    ? new int[] { 0xB84A1723, 0xA0180B16 }
-                    : new int[] { 0xB61A2635, 0x8C111A27 });
-            npcBg.setCornerRadius(dp(10));
-            npcBg.setStroke(dp(1), powerMode ? 0xB8FB7185 : 0x557C3E50);
-            npcQuickContainer.setBackground(npcBg);
-        }
-        for (ToggleRow row : toggleRows) row.applyMode(powerMode);
         if (statusText != null) {
             statusText.setTextColor(powerMode ? 0xFFFF8796
                 : (query(QUERY_AVAILABLE) != 0 ? 0xFF7FD99A : 0xFFFFB74D));
