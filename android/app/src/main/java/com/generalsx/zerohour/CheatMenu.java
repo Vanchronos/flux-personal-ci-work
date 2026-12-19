@@ -1179,37 +1179,55 @@ final class CheatMenu {
             value = clamped;
             valueText.setText(formatValue(value));
             valueText.setContentDescription("Current value " + formatValue(value));
-            setChipColor(valueText, value > min ? COLOR_ON : COLOR_BUTTON);
+            boolean powerMode = npcStop != null && npcStop.isOn();
+            if (powerMode) {
+                GradientDrawable valueBg = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] { 0xFF7F1D35, 0xFF450A16 });
+                valueBg.setCornerRadius(dp(7));
+                valueBg.setStroke(dp(1), 0xCCFDA4AF);
+                valueText.setBackground(valueBg);
+                valueText.setTextColor(0xFFFFD7DE);
+            } else {
+                setChipColor(valueText, value > min ? COLOR_ON : COLOR_BUTTON);
+            }
 
             for (int i = 0; i < segmentViews.size(); i++) {
                 int target = segmentValues.get(i);
                 boolean lit = powerValue ? value >= target && target > 0 : value >= target;
                 boolean high = lit && segmentRatios.get(i) >= 0.7f;
-                GradientDrawable segmentBg = new GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    lit
-                        ? (high
+                int[] segmentColors = !lit
+                    ? new int[] { 0x8C182A3C, 0x80101B2B }
+                    : (powerMode
+                        ? new int[] { 0xFFFB7185, 0xFFB91C1C }
+                        : (high
                             ? new int[] { 0xFF34D399, 0xFF059669 }
-                            : new int[] { 0xFF22D3EE, 0xFF0D9488 })
-                        : new int[] { 0x8C182A3C, 0x80101B2B });
+                            : new int[] { 0xFF22D3EE, 0xFF0D9488 }));
+                GradientDrawable segmentBg = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM, segmentColors);
                 segmentBg.setCornerRadius(dp(4));
                 segmentBg.setStroke(dp(1), lit
-                    ? (high ? 0xB8A7F3D0 : 0xA8A5F3FC)
+                    ? (powerMode ? 0xCCFECACA : (high ? 0xB8A7F3D0 : 0xA8A5F3FC))
                     : 0x336496B9);
                 segmentViews.get(i).setBackground(segmentBg);
             }
             for (int i = 0; i < quickChips.size(); i++) {
                 int jump = jumps[i];
                 boolean active = value == jump;
+                int[] jumpColors = active
+                    ? (powerMode
+                        ? new int[] { 0xFFEF4444, 0xFFB91C1C }
+                        : new int[] { 0xFF34D399, 0xFF059669 })
+                    : new int[] { 0x99101F30, 0x80101A28 };
                 GradientDrawable chipBg = new GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    active
-                        ? new int[] { 0xFF34D399, 0xFF059669 }
-                        : new int[] { 0x99101F30, 0x80101A28 });
+                    GradientDrawable.Orientation.TOP_BOTTOM, jumpColors);
                 chipBg.setCornerRadius(dp(6));
-                chipBg.setStroke(dp(1), active ? 0xFF34D399 : 0x3838BDF8);
+                chipBg.setStroke(dp(1), active
+                    ? (powerMode ? 0xFFFDA4AF : 0xFF34D399)
+                    : 0x3838BDF8);
                 quickChips.get(i).setBackground(chipBg);
-                quickChips.get(i).setTextColor(active ? 0xFF06211C : 0xFF8FB2C9);
+                quickChips.get(i).setTextColor(active
+                    ? (powerMode ? Color.WHITE : 0xFF06211C) : 0xFF8FB2C9);
             }
             if (powerValue) energyBonus = value;
             if (speedValue) speedMult = value;
@@ -2090,6 +2108,43 @@ final class CheatMenu {
                 npcQuickContainer.setBackground(npcBg);
             }
             for (ToggleRow row : toggleRows) row.applyMode(powerMode);
+            if (energyBonusStepper != null) energyBonusStepper.setValue(energyBonusStepper.value, false);
+            if (unitSpeedStepper != null) unitSpeedStepper.setValue(unitSpeedStepper.value, false);
+            if (turretRangeSlider != null) turretRangeSlider.setValue(turretRangeSlider.value, false);
+            if (turretDamageSlider != null) turretDamageSlider.setValue(turretDamageSlider.value, false);
+            if (turretFireSpeedSlider != null) turretFireSpeedSlider.setValue(turretFireSpeedSlider.value, false);
+            if (toggleButton != null) {
+                int activeCount = 0;
+                for (ToggleRow row : toggleRows) if (row.isOn()) activeCount++;
+                int fabBorder;
+                int[] fabColors;
+                if (powerMode) {
+                    fabBorder = 0xE8FB7185;
+                    fabColors = new int[] { 0xE67F1D1D, 0xE62D080C };
+                } else {
+                    fabBorder = rgbMode
+                        ? Color.HSVToColor(new float[] { (float) ((System.currentTimeMillis() / 35L) % 360L), 0.72f, 1f })
+                        : (activeCount > 0 ? 0xCC34D399 : 0x9C22D3EE);
+                    fabColors = activeCount > 0
+                        ? new int[] { 0xD10B2C2A, 0xC20A2728 }
+                        : new int[] { 0xD10A1826, 0xC20A1C2A };
+                }
+                GradientDrawable fabBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fabColors);
+                fabBg.setCornerRadius(dp(24));
+                fabBg.setStroke(dp(1), fabBorder);
+                toggleButton.setBackground(fabBg);
+                if (toggleDot != null) toggleDot.setTextColor(powerMode ? 0xFFFF3B5C : (activeCount > 0 ? 0xFF34D399 : COLOR_CYAN));
+            }
+            if (scrimView != null) {
+                if (powerMode) {
+                    GradientDrawable dimmer = new GradientDrawable(
+                        GradientDrawable.RADIAL_GRADIENT, new int[] { 0x2E190408, 0x6B7D081C });
+                    dimmer.setGradientRadius(dp(420));
+                    scrimView.setBackground(dimmer);
+                } else {
+                    scrimView.setBackgroundColor(0x47040A12);
+                }
+            }
         }
         if (statusText != null) {
             statusText.setTextColor(powerMode ? 0xFFFF8796
