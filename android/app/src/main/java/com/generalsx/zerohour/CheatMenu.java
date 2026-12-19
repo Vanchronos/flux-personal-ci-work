@@ -31,7 +31,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -697,9 +700,10 @@ final class CheatMenu {
             GradientDrawable.Orientation.TOP_BOTTOM,
             new int[] { 0xF21A2940, 0xF10A1222 });
         card.setStroke(dp(1), 0xFF2BCFEA);
-        card.setCornerRadius(dp(16));
+        card.setCornerRadius(dp(18));
         panel.setBackground(card);
         panel.setElevation(dp(8));
+        panel.setClipToOutline(true);
         panel.setClickable(true); // swallow touches so they do not reach the game underneath
         int pad = dp(14);
         panel.setPadding(0, 0, 0, 0);
@@ -713,7 +717,7 @@ final class CheatMenu {
 
         TextView title = new TextView(activity);
         title.setText("VANCL CREATOR");
-        title.setTextColor(0xFF6EE7B7);
+        title.setTextColor(0xFFF4FCFF);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setShadowLayer(4f, 0, 0, 0x5531DDF4);
@@ -722,7 +726,11 @@ final class CheatMenu {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView subtitle = new TextView(activity);
-        subtitle.setText("TACTICAL OVERLAY  //  CYBER-HYBRID");
+        SpannableString subtitleText = new SpannableString("TACTICAL OVERLAY  //  CYBER-HYBRID");
+        int hybridStart = subtitleText.toString().indexOf("CYBER-HYBRID");
+        subtitleText.setSpan(new ForegroundColorSpan(0xFF6EE7B7), hybridStart,
+            hybridStart + "CYBER-HYBRID".length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        subtitle.setText(subtitleText);
         subtitle.setTextColor(0xFF71D9EC);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         subtitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -777,7 +785,7 @@ final class CheatMenu {
         accentShape.setCornerRadius(dp(2));
         accentBar.setBackground(accentShape);
         LinearLayout.LayoutParams accentParams =
-            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2));
         accentParams.topMargin = dp(7);
         accentParams.bottomMargin = dp(8);
         panel.addView(accentBar, 0, accentParams);
@@ -925,7 +933,7 @@ final class CheatMenu {
         appearanceRow.setOrientation(LinearLayout.HORIZONTAL);
         appearanceRow.setGravity(Gravity.CENTER_VERTICAL);
         appearanceRow.setPadding(0, dp(2), 0, dp(2));
-        rgbButton = makeChip("RGB ON");
+        rgbButton = makeChip("RGB");
         rgbButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         rgbButton.setContentDescription("Toggle RGB color mode");
         rgbButton.setOnClickListener(new View.OnClickListener() {
@@ -1298,7 +1306,7 @@ final class CheatMenu {
             chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
             chip.setMaxLines(1);
             setChipColor(chip, fills[i]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(34), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(30), 1f);
             if (i > 0) lp.leftMargin = dp(4);
             bar.addView(chip, lp);
             chip.setOnClickListener(new View.OnClickListener() {
@@ -2022,10 +2030,21 @@ final class CheatMenu {
     private void updatePanelTheme() {
         if (panel == null || npcStop == null) return;
         boolean powerMode = npcStop.isOn();
-        int alpha = Math.round(panelOpacity * 255f);
-        int[] colors = powerMode
-            ? new int[] { Color.argb(alpha, 74, 23, 35), Color.argb(alpha, 18, 11, 22) }
-            : new int[] { Color.argb(alpha, 26, 41, 64), Color.argb(alpha, 10, 18, 34) };
+        int alphaTop = Math.round(panelOpacity * 255f);
+        int alphaBottom = Math.round(Math.min(1f, panelOpacity + 0.08f) * 255f);
+        int[] colors;
+        if (powerMode) {
+            colors = new int[] {
+                Color.argb(Math.round(Math.min(1f, panelOpacity + 0.08f) * 255f), 46, 8, 16),
+                Color.argb(Math.round(Math.min(1f, panelOpacity + 0.10f) * 255f), 24, 5, 10),
+                Color.argb(Math.round(Math.min(1f, panelOpacity + 0.12f) * 255f), 12, 3, 6)
+            };
+        } else {
+            colors = new int[] {
+                Color.argb(alphaTop, 14, 29, 46),
+                Color.argb(alphaBottom, 7, 15, 26)
+            };
+        }
         int borderColor = powerMode ? COLOR_POWER_RED : COLOR_CYAN;
         if (rgbMode && !powerMode) {
             float hue = (float) ((System.currentTimeMillis() / 35L) % 360L);
@@ -2033,7 +2052,7 @@ final class CheatMenu {
         }
         GradientDrawable card = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
         card.setStroke(dp(1), borderColor);
-        card.setCornerRadius(dp(16));
+        card.setCornerRadius(dp(18));
         panel.setBackground(card);
 
         if (accentBar != null) {
