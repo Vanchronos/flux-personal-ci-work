@@ -369,7 +369,10 @@ final class CheatMenu {
         boolean searching = !q.isEmpty();
         boolean[] sectionMatches = new boolean[sectionContents.size()];
         for (SearchableItem item : searchableItems) {
-            boolean match = !searching || item.text.contains(q);
+            boolean sectionNameMatches = item.sectionIndex >= 0
+                && item.sectionIndex < sectionTitles.size()
+                && sectionTitles.get(item.sectionIndex).toLowerCase(java.util.Locale.ROOT).contains(q);
+            boolean match = !searching || item.text.contains(q) || sectionNameMatches;
             item.view.setVisibility(match ? View.VISIBLE : View.GONE);
             if (item.companion != null) item.companion.setVisibility(match ? View.VISIBLE : View.GONE);
             if (match && item.sectionIndex >= 0 && item.sectionIndex < sectionMatches.length) {
@@ -441,6 +444,8 @@ final class CheatMenu {
             activeCountText.setText("ACTIVE  " + active + "/" + toggleRows.size());
         }
         if (toggleButton != null) {
+            toggleButton.setText("◆ CHEAT " + active);
+            toggleButton.setContentDescription("Open cheat menu. " + active + " active cheats");
             GradientDrawable floating = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 active > 0
@@ -542,7 +547,7 @@ final class CheatMenu {
         chip.setCornerRadius(dp(12));
         toggleButton.setBackground(chip);
         toggleButton.setElevation(dp(8));
-        RelativeLayout.LayoutParams buttonParams = new RelativeLayout.LayoutParams(dp(100), dp(40));
+        RelativeLayout.LayoutParams buttonParams = new RelativeLayout.LayoutParams(dp(112), dp(40));
         buttonParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
         buttonParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
         buttonParams.leftMargin = dp(8);
@@ -1677,7 +1682,7 @@ final class CheatMenu {
             : new int[] { Color.argb(alpha, 26, 41, 64), Color.argb(alpha, 10, 18, 34) };
         int borderColor = powerMode ? COLOR_POWER_RED : COLOR_CYAN;
         if (rgbMode && !powerMode) {
-            float hue = (System.currentTimeMillis() / 35L) % 360L;
+            float hue = (float) ((System.currentTimeMillis() / 35L) % 360L);
             borderColor = Color.HSVToColor(new float[] { hue, 0.78f, 1.0f });
         }
         GradientDrawable card = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
@@ -1687,10 +1692,10 @@ final class CheatMenu {
 
         if (accentBar != null) {
             int accentA = powerMode ? 0xFFFF526C : (rgbMode
-                ? Color.HSVToColor(new float[] { (System.currentTimeMillis() / 35L) % 360L, 0.8f, 1.0f })
+                ? Color.HSVToColor(new float[] { (float) ((System.currentTimeMillis() / 35L) % 360L), 0.8f, 1.0f })
                 : COLOR_CYAN);
             int accentB = powerMode ? 0xFF9C3150 : (rgbMode
-                ? Color.HSVToColor(new float[] { ((System.currentTimeMillis() / 35L) + 115L) % 360L, 0.75f, 1.0f })
+                ? Color.HSVToColor(new float[] { (float) (((System.currentTimeMillis() / 35L) + 115L) % 360L), 0.75f, 1.0f })
                 : 0xFF31D59B);
             GradientDrawable bar = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[] { accentA, accentB, 0x0031D59B });
