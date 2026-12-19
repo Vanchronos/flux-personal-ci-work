@@ -1221,65 +1221,98 @@ final class CheatMenu {
         Toast.makeText(activity, "VANCL CREATOR • " + mode, Toast.LENGTH_SHORT).show();
     }
 
-    /** Quick shortcuts point at the real toggle rows, so state stays shared with each category. */
+    /** Preview-matched quick activation header, dedicated NPC STOP row and 3-column shortcut grid. */
     private void addQuickAccess() {
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(8), dp(7), dp(8), dp(8));
-        GradientDrawable background = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[] { 0xFF17384D, 0xFF111D2C });
-        background.setCornerRadius(dp(10));
-        background.setStroke(dp(1), 0xFF287F98);
-        box.setBackground(background);
+        box.setPadding(0, 0, 0, dp(3));
 
+        LinearLayout quickHeader = new LinearLayout(activity);
+        quickHeader.setOrientation(LinearLayout.HORIZONTAL);
+        quickHeader.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading = new TextView(activity);
         heading.setText("QUICK ACTIVATION");
         heading.setTextColor(0xFF8DEEFF);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        heading.setPadding(dp(2), 0, 0, dp(5));
-        box.addView(heading);
+        heading.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        heading.setLetterSpacing(0.06f);
+        quickHeader.addView(heading, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView hint = new TextView(activity);
+        hint.setText("TAP TO TOGGLE");
+        hint.setTextColor(0xFF7893A4);
+        hint.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
+        quickHeader.addView(hint);
+        LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        headerParams.bottomMargin = dp(7);
+        box.addView(quickHeader, headerParams);
+
+        npcQuickContainer = new LinearLayout(activity);
+        npcQuickContainer.setOrientation(LinearLayout.HORIZONTAL);
+        npcQuickContainer.setGravity(Gravity.CENTER_VERTICAL);
+        npcQuickContainer.setPadding(dp(10), dp(4), dp(8), dp(4));
+        GradientDrawable npcBg = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[] { 0xB61A2635, 0x8C111A27 });
+        npcBg.setCornerRadius(dp(10));
+        npcBg.setStroke(dp(1), 0x557C3E50);
+        npcQuickContainer.setBackground(npcBg);
+        npcQuickContainer.setMinimumHeight(dp(40));
+
+        npcQuickButton = new TextView(activity);
+        npcQuickButton.setText("⚡  NPC STOP (ALLY + ENEMY)");
+        npcQuickButton.setTextColor(0xFFE6F3FC);
+        npcQuickButton.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        npcQuickButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        npcQuickButton.setGravity(Gravity.CENTER_VERTICAL);
+        npcQuickButton.setBackgroundColor(Color.TRANSPARENT);
+        npcQuickButton.setContentDescription("Toggle NPC STOP for allies and enemies");
+        npcQuickContainer.addView(npcQuickButton, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        npcQuickState = makeChip("OFF");
+        npcQuickState.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        npcQuickState.setPadding(dp(8), 0, dp(8), 0);
+        npcQuickContainer.addView(npcQuickState, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(25)));
+        LinearLayout.LayoutParams npcParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        npcParams.bottomMargin = dp(7);
+        box.addView(npcQuickContainer, npcParams);
+        View.OnClickListener toggleNpc = new View.OnClickListener() {
+            @Override public void onClick(View v) { if (npcStop != null) npcStop.toggle(); }
+        };
+        npcQuickContainer.setOnClickListener(toggleNpc);
+        npcQuickButton.setOnClickListener(toggleNpc);
+        npcQuickState.setOnClickListener(toggleNpc);
 
         quickToggles.add(new QuickToggle("MAX MONEY", maxMoney));
         quickToggles.add(new QuickToggle("FAST BUILD", fastBuild));
         quickToggles.add(new QuickToggle("NO COOLDOWN", noCooldown));
         quickToggles.add(new QuickToggle("REVEAL MAP", revealMap));
-        quickToggles.add(new QuickToggle("PERFECT AIM", turretAccuracy));
-        quickToggles.add(new QuickToggle("STEALTH DETECT", stealthDetection));
-
-        npcQuickButton = makeChip("⚡ NPC STOP (ALLY + ENEMY)  •  OFF");
-        npcQuickButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        npcQuickButton.setMaxLines(1);
-        npcQuickButton.setContentDescription("Toggle NPC STOP for allies and enemies");
-        setChipColor(npcQuickButton, 0xFF5B3940);
-        LinearLayout.LayoutParams npcParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
-        npcParams.bottomMargin = dp(6);
-        box.addView(npcQuickButton, npcParams);
-        npcQuickButton.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { npcStop.toggle(); }
-        });
+        quickToggles.add(new QuickToggle("PERFECT TRACKING", turretAccuracy));
+        quickToggles.add(new QuickToggle("STEALTH DETECTION", stealthDetection));
 
         for (int start = 0; start < quickToggles.size(); start += 3) {
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (start > 0) rowParams.topMargin = dp(5);
+            if (start > 0) rowParams.topMargin = dp(6);
             for (int i = start; i < Math.min(start + 3, quickToggles.size()); i++) {
                 QuickToggle quick = quickToggles.get(i);
-                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
-                    0, dp(42), 1f);
-                if (i > start) chipParams.leftMargin = dp(5);
+                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(0, dp(38), 1f);
+                if (i > start) chipParams.leftMargin = dp(6);
                 row.addView(quick.chip, chipParams);
             }
             box.addView(row, rowParams);
         }
         quickAccessView = box;
-        // Header widgets occupy positions 0..2; place shortcuts before the long category list.
-        panel.addView(box, Math.min(4, panel.getChildCount()));
+        if (scrollContent != null) scrollContent.addView(box, 0);
         updateQuickToggleStates();
+        updatePanelTheme();
     }
 
     private final class QuickToggle {
@@ -1291,10 +1324,11 @@ final class CheatMenu {
             this.title = title;
             this.target = target;
             chip = makeChip(title);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
             chip.setMaxLines(2);
-            chip.setMinHeight(dp(42));
+            chip.setMinHeight(dp(38));
             chip.setPadding(dp(3), dp(3), dp(3), dp(3));
+            chip.setContentDescription("Toggle " + title);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { target.toggle(); }
             });
@@ -1302,8 +1336,18 @@ final class CheatMenu {
         }
 
         void update() {
-            chip.setText((target.isOn() ? "✓ " : "") + title);
-            setChipColor(chip, target.isOn() ? COLOR_ON : COLOR_BUTTON);
+            boolean enabled = target != null && target.isOn();
+            chip.setText("•  " + title);
+            chip.setTextColor(enabled ? 0xFFEFFFFA : 0xFFC8DCE9);
+            GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                enabled
+                    ? new int[] { 0x6B10765D, 0x5C0D3E43 }
+                    : new int[] { 0x94121F30, 0x80101A28 });
+            background.setCornerRadius(dp(9));
+            background.setStroke(dp(1), enabled ? 0xB834D399 : 0x4064A0C3);
+            chip.setBackground(background);
+            chip.setElevation(dp(0));
         }
     }
 
