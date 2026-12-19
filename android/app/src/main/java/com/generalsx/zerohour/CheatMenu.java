@@ -1355,11 +1355,14 @@ final class CheatMenu {
         for (QuickToggle quick : quickToggles) quick.update();
     }
 
-    /** One row: a label and a big colored ON / OFF chip. Tap anywhere on the row to flip it. */
+    /** Preview-style compact toggle row with a real sliding pill switch. */
     private final class ToggleRow {
-        private final TextView chip;
         private final int id;
         private final CharSequence labelText;
+        private final int sectionIndex;
+        private final LinearLayout row;
+        private final FrameLayout switchControl;
+        private final View switchThumb;
         private boolean on;
 
         ToggleRow(int labelRes, final int id) { this(activity.getText(labelRes), id); }
@@ -1367,70 +1370,108 @@ final class CheatMenu {
         ToggleRow(CharSequence labelText, final int id) {
             this.id = id;
             this.labelText = labelText;
-            LinearLayout row = new LinearLayout(activity);
+            this.sectionIndex = currentSection == null ? -1 : sectionContents.indexOf(currentSection);
+            row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight(dp(52));
-            row.setPadding(dp(8), dp(4), dp(6), dp(4));
-            GradientDrawable rowCard = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] { 0x2032A9CC, 0x120C1C2B });
-            rowCard.setCornerRadius(dp(8));
-            rowCard.setStroke(dp(1), 0x243BC9E8);
-            row.setBackground(rowCard);
+            row.setMinimumHeight(dp(38));
+            row.setPadding(dp(9), dp(5), dp(9), dp(5));
             row.setClickable(true);
+            row.setFocusable(true);
 
             LinearLayout labelStack = new LinearLayout(activity);
             labelStack.setOrientation(LinearLayout.VERTICAL);
             labelStack.setGravity(Gravity.CENTER_VERTICAL);
             TextView label = new TextView(activity);
             label.setText(labelText);
-            label.setTextColor(0xFFE8EEF5);
+            label.setTextColor(0xFFE4F2FA);
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            label.setTypeface(Typeface.DEFAULT_BOLD);
+            label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             label.setMaxLines(2);
-            label.setPadding(dp(2), 0, dp(4), 0);
             labelStack.addView(label, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
             TextView subtitle = new TextView(activity);
             subtitle.setText(subtitleFor(labelText.toString()));
-            subtitle.setTextColor(0xFF829EAF);
+            subtitle.setTextColor(0xFF8FB2C9);
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
             subtitle.setMaxLines(2);
-            subtitle.setPadding(dp(2), dp(1), dp(4), 0);
-            labelStack.addView(subtitle, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            subtitleParams.topMargin = dp(1);
+            labelStack.addView(subtitle, subtitleParams);
             row.addView(labelStack, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            chip = makeChip("OFF");
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            row.addView(chip, new LinearLayout.LayoutParams(dp(76), dp(32)));
-            setOn(false);
-            toggleRows.add(this);
+            switchControl = new FrameLayout(activity);
+            switchControl.setContentDescription(labelText + " toggle");
+            FrameLayout.LayoutParams trackParams = new FrameLayout.LayoutParams(dp(40), dp(22));
+            switchControl.setLayoutParams(trackParams);
+            switchThumb = new View(activity);
+            GradientDrawable thumbBg = new GradientDrawable();
+            thumbBg.setShape(GradientDrawable.OVAL);
+            thumbBg.setColor(0xFFF3FBFF);
+            thumbBg.setStroke(dp(1), 0x6638BDF8);
+            switchThumb.setBackground(thumbBg);
+            FrameLayout.LayoutParams thumbParams = new FrameLayout.LayoutParams(dp(16), dp(16),
+                Gravity.LEFT | Gravity.CENTER_VERTICAL);
+            thumbParams.leftMargin = dp(2);
+            switchControl.addView(switchThumb, thumbParams);
+            LinearLayout.LayoutParams switchParams = new LinearLayout.LayoutParams(dp(40), dp(22));
+            switchParams.leftMargin = dp(9);
+            row.addView(switchControl, switchParams);
 
+            toggleRows.add(this);
             View.OnClickListener flip = new View.OnClickListener() {
                 @Override public void onClick(View v) { toggle(); }
             };
             row.setOnClickListener(flip);
-            chip.setOnClickListener(flip);
-            addCurrentRow(row);
-
-            View divider = new View(activity);
-            divider.setBackgroundColor(0x334D6479);
-            LinearLayout.LayoutParams dividerParams =
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
-            dividerParams.topMargin = dp(1);
-            dividerParams.bottomMargin = dp(1);
-            addCurrentRow(divider, dividerParams);
-            registerSearchable(row, divider, labelText.toString() + " " + subtitleFor(labelText.toString()));
+            switchControl.setOnClickListener(flip);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowParams.topMargin = dp(2);
+            rowParams.bottomMargin = dp(2);
+            addCurrentRow(row, rowParams);
+            registerSearchable(row, null,
+                labelText.toString() + " " + subtitleFor(labelText.toString()));
+            setOn(false);
         }
 
         void setOn(boolean value) {
             on = value;
-            chip.setText(value ? "ACTIVE" : "OFF");
-            setChipColor(chip, value ? COLOR_ON : COLOR_OFF);
-            chip.setElevation(dp(value ? 4 : 1));
+            applyMode(npcStop != null && npcStop.isOn());
+        }
+
+        void applyMode(boolean powerMode) {
+            int background = on
+                ? (powerMode ? 0x423F1A2B : 0x59204F4B)
+                : 0x70203043;
+            int border = on
+                ? (powerMode ? 0xA8FB7185 : 0xA834D399)
+                : 0x3038BDF8;
+            GradientDrawable rowBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { background, 0x30101B2B });
+            rowBg.setCornerRadius(dp(9));
+            rowBg.setStroke(dp(1), border);
+            row.setBackground(rowBg);
+
+            int[] trackColors = on
+                ? (powerMode
+                    ? new int[] { 0xFFE34D67, 0xFF9F2444 }
+                    : new int[] { 0xFF34D399, 0xFF0D9488 })
+                : new int[] { 0xFF334B62, 0xFF25384D };
+            GradientDrawable trackBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT, trackColors);
+            trackBg.setCornerRadius(dp(20));
+            trackBg.setStroke(dp(1), on ? (powerMode ? 0xCCFDA4AF : 0xCC6EE7B7) : 0x6682A5BE);
+            switchControl.setBackground(trackBg);
+            FrameLayout.LayoutParams thumbParams =
+                (FrameLayout.LayoutParams) switchThumb.getLayoutParams();
+            thumbParams.leftMargin = dp(on ? 21 : 2);
+            thumbParams.gravity = Gravity.LEFT | Gravity.CENTER_VERTICAL;
+            switchThumb.setLayoutParams(thumbParams);
+            switchControl.setContentDescription(labelText + (on ? " active" : " off"));
         }
 
         void toggle() {
@@ -1447,7 +1488,6 @@ final class CheatMenu {
             setOn(false);
             set(id, 0);
         }
-
     }
 
     private ToggleRow addToggle(int labelRes, int id) {
