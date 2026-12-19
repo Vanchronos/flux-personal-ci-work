@@ -571,7 +571,7 @@ final class CheatMenu {
             ViewGroup.LayoutParams raw = panelRoot.getLayoutParams();
             if (raw instanceof RelativeLayout.LayoutParams) {
                 RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) raw;
-                params.height = compactMode ? dp(76) : expandedPanelHeight;
+                params.height = compactMode ? dp(118) : expandedPanelHeight;
                 panelRoot.setLayoutParams(params);
             }
             if (panelScroll != null) panelScroll.scrollTo(0, 0);
@@ -1760,32 +1760,30 @@ final class CheatMenu {
         row.addView(rank, new LinearLayout.LayoutParams(0, dp(36), 1f));
 
         addCurrentRow(row);
-        registerSearchable(row, null, "general points max rank");
+        registerSearchable(points, null, "general points");
+        registerSearchable(rank, null, "max rank");
 
-        // One-shot engine action; no fake toggle/state is shown.
-        LinearLayout repairRow = new LinearLayout(activity);
-        repairRow.setOrientation(LinearLayout.HORIZONTAL);
-        repairRow.setPadding(0, dp(2), 0, dp(2));
-        TextView repair = makeChip(activity.getString(R.string.cheat_repair_all_buildings));
+        // Repair and capture share a two-column action row, matching the preview.
+        LinearLayout repairCaptureRow = new LinearLayout(activity);
+        repairCaptureRow.setOrientation(LinearLayout.HORIZONTAL);
+        repairCaptureRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView repair = makeChip("REPAIR BUILDINGS");
         setChipColor(repair, COLOR_ACTION);
         repair.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { runAction(ACT_REPAIR_ALL_BUILDINGS, 0); }
         });
-        repairRow.addView(repair, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
-        addCurrentRow(repairRow);
-        registerSearchable(repairRow, null, "repair buildings");
-
-        LinearLayout captureRow = new LinearLayout(activity);
-        captureRow.setOrientation(LinearLayout.HORIZONTAL);
-        captureRow.setPadding(0, dp(2), 0, dp(2));
-        TextView instantCapture = makeChip(activity.getString(R.string.cheat_instant_capture));
+        LinearLayout.LayoutParams pairParams = new LinearLayout.LayoutParams(0, dp(36), 1f);
+        pairParams.rightMargin = dp(6);
+        repairCaptureRow.addView(repair, pairParams);
+        TextView instantCapture = makeChip("INSTANT CAPTURE");
         setChipColor(instantCapture, COLOR_ACTION);
         instantCapture.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { runAction(ACT_INSTANT_CAPTURE, 0); }
         });
-        captureRow.addView(instantCapture, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
-        addCurrentRow(captureRow);
-        registerSearchable(captureRow, null, "instant capture");
+        repairCaptureRow.addView(instantCapture, new LinearLayout.LayoutParams(0, dp(36), 1f));
+        addCurrentRow(repairCaptureRow);
+        registerSearchable(repair, null, "repair buildings");
+        registerSearchable(instantCapture, null, "instant capture");
 
         LinearLayout healRepairRow = new LinearLayout(activity);
         healRepairRow.setOrientation(LinearLayout.HORIZONTAL);
