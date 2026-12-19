@@ -806,29 +806,43 @@ final class CheatMenu {
             Toast.makeText(activity, R.string.cheat_status_unavailable, Toast.LENGTH_SHORT).show();
             return;
         }
-        String[] enabled;
-        int newSpeed, newRange, newDamage, newFire, newEnergy;
+
+        // Presets use stable native IDs, never display labels. This keeps them working
+        // when Android selects a locale-specific resource file.
+        final int[] enabledIds;
+        final int newSpeed, newRange, newDamage, newFire, newEnergy;
         if ("SKIRMISH".equals(mode)) {
-            enabled = new String[] { "MAX MONEY", "FAST BUILD", "NO COOLDOWN", "REVEAL MAP",
-                "PERFECT TRACKING (NO MISS)", "STEALTH DETECTION (ENEMY UNITS)" };
+            enabledIds = new int[] {
+                SET_MAX_MONEY, SET_FAST_BUILD, SET_NO_COOLDOWN, SET_REVEAL_MAP,
+                SET_TURRET_ACCURACY, SET_STEALTH_DETECTION
+            };
             newSpeed = 1; newRange = 2; newDamage = 2; newFire = 2; newEnergy = 500;
         } else if ("SANDBOX".equals(mode)) {
-            enabled = new String[] { "MAX MONEY", "FREEZE MONEY", "FULL ENERGY", "FAST BUILD",
-                "NO COOLDOWN", "BUILD ANYWHERE", "BUILD ANYWHERE+ (UNEVEN / MAP EDGE)",
-                "REVEAL MAP", "HEALTH BARS", "ELITE", "AUTO REPAIR UNITS / BUILDINGS" };
+            enabledIds = new int[] {
+                SET_MAX_MONEY, SET_FREEZE_MONEY, SET_ENERGY_FULL, SET_FAST_BUILD,
+                SET_NO_COOLDOWN, SET_BUILD_ANYWHERE, SET_BUILD_ANYWHERE_EXT,
+                SET_REVEAL_MAP, SET_HEALTH_BARS, SET_ELITE, SET_AUTO_REPAIR_ALL
+            };
             newSpeed = 3; newRange = 5; newDamage = 5; newFire = 5; newEnergy = 2000;
         } else if ("STEALTH".equals(mode)) {
-            enabled = new String[] { "REVEAL MAP", "STEALTH DETECTION (ENEMY UNITS)",
-                "PERFECT TRACKING (NO MISS)", "TURRET DETECTION X2", "AIR AMMO" };
+            enabledIds = new int[] {
+                SET_REVEAL_MAP, SET_STEALTH_DETECTION, SET_TURRET_ACCURACY,
+                SET_TURRET_DETECTION, SET_AIR_AMMO
+            };
             newSpeed = 2; newRange = 3; newDamage = 1; newFire = 2; newEnergy = 0;
         } else {
-            enabled = new String[0];
+            // RESET ALL
+            enabledIds = new int[0];
             newSpeed = 1; newRange = 1; newDamage = 1; newFire = 1; newEnergy = 0;
         }
+
         for (ToggleRow row : toggleRows) {
             boolean turnOn = false;
-            for (String label : enabled) {
-                if (row.matchesPresetLabel(label)) { turnOn = true; break; }
+            for (int enabledId : enabledIds) {
+                if (row.id == enabledId) {
+                    turnOn = true;
+                    break;
+                }
             }
             row.setOn(turnOn);
             set(row.id, turnOn ? 1 : 0);
@@ -988,6 +1002,7 @@ final class CheatMenu {
             set(id, on ? 1 : 0);
             updateActiveCount();
             updateQuickToggleStates();
+            updatePanelTheme();
         }
 
         boolean isOn() { return on; }
