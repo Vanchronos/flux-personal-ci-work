@@ -135,6 +135,8 @@ final class CheatMenu {
     private LinearLayout footerContainer;
     private LinearLayout currentSection;
     private TextView activeCountText;
+    private LinearLayout activeCountPill;
+    private View activeCountDot;
     private TextView minimizeButton;
     private TextView disableAllButton;
     private TextView noteText;
@@ -511,7 +513,7 @@ final class CheatMenu {
         int active = 0;
         for (ToggleRow row : toggleRows) if (row.isOn()) active++;
         if (activeCountText != null) {
-            activeCountText.setText("●  " + active + "/" + toggleRows.size());
+            activeCountText.setText(active + "/" + toggleRows.size());
             activeCountText.setContentDescription(active + " of " + toggleRows.size() + " cheats active");
         }
         for (int i = 0; i < sectionContents.size(); i++) {
@@ -794,10 +796,32 @@ final class CheatMenu {
         statusText = new TextView(activity);
         statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         statusText.setTextColor(0xFF8FB2C9);
-        activeCountText = makeChip("0/21");
+        activeCountPill = new LinearLayout(activity);
+        activeCountPill.setOrientation(LinearLayout.HORIZONTAL);
+        activeCountPill.setGravity(Gravity.CENTER_VERTICAL);
+        activeCountPill.setPadding(dp(10), 0, dp(11), 0);
+        GradientDrawable countPillBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { 0xA60A2C3E, 0x9920182A });
+        countPillBg.setCornerRadius(dp(9));
+        countPillBg.setStroke(dp(1), 0x6B22D3EE);
+        activeCountPill.setBackground(countPillBg);
+        activeCountDot = new View(activity);
+        GradientDrawable activeDotBg = new GradientDrawable();
+        activeDotBg.setShape(GradientDrawable.OVAL);
+        activeDotBg.setColor(0xFF34D399);
+        activeDotBg.setSize(dp(6), dp(6));
+        activeCountDot.setBackground(activeDotBg);
+        activeCountPill.addView(activeCountDot, new LinearLayout.LayoutParams(dp(6), dp(6)));
+        activeCountText = new TextView(activity);
+        activeCountText.setText("0/21");
+        activeCountText.setTextColor(0xFFBDF4FF);
         activeCountText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        activeCountText.setPadding(dp(10), 0, dp(10), 0);
-        setChipColor(activeCountText, COLOR_ACTION);
+        activeCountText.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        LinearLayout.LayoutParams countTextParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        countTextParams.leftMargin = dp(6);
+        activeCountPill.addView(activeCountText, countTextParams);
 
         searchInput = new EditText(activity);
         searchInput.setSingleLine(true);
@@ -823,7 +847,7 @@ final class CheatMenu {
             0, dp(32), 1f);
         searchParams.rightMargin = dp(8);
         toolbar.addView(searchInput, searchParams);
-        toolbar.addView(activeCountText, new LinearLayout.LayoutParams(
+        toolbar.addView(activeCountPill, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
         panel.addView(toolbar, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2070,6 +2094,24 @@ final class CheatMenu {
         if (rgbMode && !powerMode) {
             float hue = (float) ((System.currentTimeMillis() / 35L) % 360L);
             borderColor = Color.HSVToColor(new float[] { hue, 0.78f, 1.0f });
+        }
+        if (activeCountPill != null) {
+            GradientDrawable pillBg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                powerMode
+                    ? new int[] { 0xC47F1D1D, 0xB4450A0A }
+                    : new int[] { 0xA60A2C3E, 0x9920182A });
+            pillBg.setCornerRadius(dp(9));
+            pillBg.setStroke(dp(1), borderColor);
+            activeCountPill.setBackground(pillBg);
+            activeCountText.setTextColor(powerMode ? 0xFFFEE2E2 : 0xFFBDF4FF);
+            if (activeCountDot != null) {
+                GradientDrawable dot = new GradientDrawable();
+                dot.setShape(GradientDrawable.OVAL);
+                dot.setColor(powerMode ? 0xFFFF3B5C : 0xFF34D399);
+                dot.setSize(dp(6), dp(6));
+                activeCountDot.setBackground(dot);
+            }
         }
         GradientDrawable card = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
         card.setStroke(dp(1), borderColor);
