@@ -764,7 +764,6 @@ final class CheatMenu {
         currentSection = null;
         addQuickAccess();
         addPresetBar();
-        addDisableAllButton();
 
         noteText = new TextView(activity);
         noteText.setText("CRAFTED BY VANCHRONOS  •  SINGLE PLAYER");
@@ -845,6 +844,9 @@ final class CheatMenu {
         updateAppearanceControls();
         updateEnergyLabel();
         updateSpeedMultLabel();
+        updatePanelTheme();
+        updateActiveCount();
+        applySearchFilter("");
         refresh();
     }
 
@@ -1057,7 +1059,7 @@ final class CheatMenu {
             });
         }
         presetBar = bar;
-        panel.addView(bar, Math.min(5, panel.getChildCount()));
+        panel.addView(bar);
     }
 
     private void applyPreset(String mode) {
