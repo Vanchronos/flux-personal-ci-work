@@ -121,7 +121,10 @@ final class CheatMenu {
     private final ViewGroup parent;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private TextView toggleButton;
+    private LinearLayout toggleButton;
+    private TextView toggleDot;
+    private TextView toggleLabel;
+    private TextView toggleCount;
     private LinearLayout panelRoot;
     private LinearLayout panel;
     private ScrollView panelScroll;
@@ -527,15 +530,21 @@ final class CheatMenu {
             }
         }
         if (toggleButton != null) {
-            toggleButton.setText("● CHEAT  " + active);
+            if (toggleLabel != null) toggleLabel.setText("CHEAT");
+            if (toggleCount != null) {
+                toggleCount.setText(String.valueOf(active));
+                toggleCount.setVisibility(active > 0 ? View.VISIBLE : View.GONE);
+                setChipColor(toggleCount, COLOR_ON);
+            }
+            if (toggleDot != null) toggleDot.setTextColor(active > 0 ? 0xFF34D399 : COLOR_CYAN);
             toggleButton.setContentDescription("Open cheat menu. " + active + " active cheats");
             GradientDrawable floating = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 active > 0
-                    ? new int[] { 0xF12ADCA0, 0xF012795C }
-                    : new int[] { 0xF12AD7EE, 0xF015597A });
-            floating.setCornerRadius(dp(12));
-            floating.setStroke(dp(1), active > 0 ? 0xFF8BFFD0 : 0xFF7AF1FF);
+                    ? new int[] { 0xD10B2C2A, 0xC20A2728 }
+                    : new int[] { 0xD10A1826, 0xC20A1C2A });
+            floating.setCornerRadius(dp(24));
+            floating.setStroke(dp(1), active > 0 ? 0xCC34D399 : 0x9C22D3EE);
             toggleButton.setBackground(floating);
             toggleButton.setElevation(dp(active > 0 ? 9 : 6));
         }
@@ -620,26 +629,51 @@ final class CheatMenu {
     }
 
     private void build() {
-        toggleButton = new TextView(activity);
-        toggleButton.setText("◆ CHEAT");
-        toggleButton.setTextColor(Color.WHITE);
-        toggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        toggleButton.setTypeface(null, Typeface.BOLD);
-        toggleButton.setGravity(Gravity.CENTER);
-        toggleButton.setPadding(dp(6), 0, dp(6), 0);
+        toggleButton = new LinearLayout(activity);
+        toggleButton.setOrientation(LinearLayout.HORIZONTAL);
+        toggleButton.setGravity(Gravity.CENTER_VERTICAL);
+        toggleButton.setPadding(dp(10), 0, dp(11), 0);
         toggleButton.setAlpha(0.98f);
+        toggleDot = new TextView(activity);
+        toggleDot.setText("●");
+        toggleDot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
+        toggleDot.setTextColor(COLOR_CYAN);
+        toggleButton.addView(toggleDot, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        toggleLabel = new TextView(activity);
+        toggleLabel.setText("CHEAT");
+        toggleLabel.setTextColor(0xFFE6FBFF);
+        toggleLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        toggleLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        toggleLabel.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams toggleLabelParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        toggleLabelParams.leftMargin = dp(6);
+        toggleLabelParams.rightMargin = dp(7);
+        toggleButton.addView(toggleLabel, toggleLabelParams);
+
+        toggleCount = makeChip("0");
+        toggleCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        setChipColor(toggleCount, COLOR_ON);
+        toggleCount.setVisibility(View.GONE);
+        toggleButton.addView(toggleCount, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(20)));
+
         GradientDrawable chip = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[] { 0xF12AD7EE, 0xF015597A });
-        chip.setStroke(dp(1), 0xFF7AF1FF);
-        chip.setCornerRadius(dp(12));
+            new int[] { 0xD10A1826, 0xC20A1C2A });
+        chip.setStroke(dp(1), 0x9C22D3EE);
+        chip.setCornerRadius(dp(24));
         toggleButton.setBackground(chip);
         toggleButton.setElevation(dp(8));
-        RelativeLayout.LayoutParams buttonParams = new RelativeLayout.LayoutParams(dp(112), dp(40));
+        toggleButton.setContentDescription("Open cheat menu");
+        RelativeLayout.LayoutParams buttonParams = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
         buttonParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
         buttonParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-        buttonParams.leftMargin = dp(8);
-        buttonParams.topMargin = dp(90);
+        buttonParams.leftMargin = dp(14);
+        buttonParams.topMargin = dp(96);
         installDragAndTap(toggleButton);
         parent.addView(toggleButton, buttonParams);
 
