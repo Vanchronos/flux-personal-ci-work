@@ -402,10 +402,10 @@ final class CheatMenu {
         if (key.contains("build anywhere")) return "Build anywhere on the map";
         if (key.contains("damage")) return "Increase unit or turret damage";
         if (key.contains("fire rate")) return "Fire faster";
-        if (key.contains("tough")) return "Take less damage";
+        if (key.contains("tough")) return "Stronger armor and health";
         if (key.equals("speed")) return "Faster unit movement";
         if (key.contains("unit speed")) return "Set movement speed from 1x to 8x";
-        if (key.contains("elite")) return "Automatic maximum veterancy";
+        if (key.contains("elite")) return "Automatic veterancy";
         if (key.contains("air ammo")) return "Aircraft never need to reload";
         if (key.contains("turret detection")) return "Double turret detection range";
         if (key.contains("perfect tracking")) return "Turrets never miss";
@@ -504,7 +504,7 @@ final class CheatMenu {
         int active = 0;
         for (ToggleRow row : toggleRows) if (row.isOn()) active++;
         if (activeCountText != null) {
-            activeCountText.setText(active + "/" + toggleRows.size());
+            activeCountText.setText("●  " + active + "/" + toggleRows.size());
             activeCountText.setContentDescription(active + " of " + toggleRows.size() + " cheats active");
         }
         for (int i = 0; i < sectionContents.size(); i++) {
@@ -575,6 +575,9 @@ final class CheatMenu {
             }
             if (panelScroll != null) panelScroll.scrollTo(0, 0);
             panelRoot.requestLayout();
+            if (!compactMode && searchInput != null) {
+                applySearchFilter(searchInput.getText().toString());
+            }
         }
     }
 
@@ -1899,6 +1902,7 @@ final class CheatMenu {
             if (scrimView != null) scrimView.setVisibility(View.VISIBLE);
             HotkeyOverlayView.setCheatMenuOpen(true);
             refresh();
+            applySearchFilter(searchInput == null ? "" : searchInput.getText().toString());
             if (rgbMode && npcStop != null && !npcStop.isOn()) {
                 handler.removeCallbacks(rgbAnimation);
                 handler.postDelayed(rgbAnimation, 90);
@@ -1959,8 +1963,8 @@ final class CheatMenu {
 
     private void updateAppearanceControls() {
         if (rgbButton != null) {
-            rgbButton.setText(rgbMode ? "RGB ON" : "RGB OFF");
-            setChipColor(rgbButton, rgbMode ? COLOR_ACTION : COLOR_BUTTON);
+            rgbButton.setText("RGB");
+            setChipColor(rgbButton, rgbMode ? COLOR_ON : COLOR_BUTTON);
         }
         for (int i = 0; i < opacityChips.size(); i++) {
             setChipColor(opacityChips.get(i),
@@ -2021,7 +2025,6 @@ final class CheatMenu {
             statusText.setTextColor(powerMode ? 0xFFFF8796
                 : (query(QUERY_AVAILABLE) != 0 ? 0xFF7FD99A : 0xFFFFB74D));
         }
-        updateAppearanceControls();
     }
 
     private int dp(int value) {
