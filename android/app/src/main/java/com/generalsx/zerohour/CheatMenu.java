@@ -273,61 +273,103 @@ final class CheatMenu {
 
     // ---- UI ----
 
-    /** Adds a collapsible, styled category while preserving the existing cheat controls. */
+    /** Outlined accordion card styled to match the VANCL CREATOR design preview. */
     private LinearLayout addSection(String titleText, boolean expandedInitially) {
+        final LinearLayout sectionCard = new LinearLayout(activity);
+        sectionCard.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable cardBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { 0xB80B1A2B, 0xA8091422 });
+        cardBg.setCornerRadius(dp(12));
+        cardBg.setStroke(dp(1), expandedInitially ? 0x6B22D3EE : 0x2938BDF8);
+        sectionCard.setBackground(cardBg);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardParams.topMargin = dp(2);
+        cardParams.bottomMargin = dp(3);
+        sectionCards.add(sectionCard);
+        sectionCard.setTag(titleText);
+
         final LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(4), dp(2), dp(4), dp(5));
+        content.setPadding(dp(8), dp(6), dp(8), dp(8));
         content.setVisibility(expandedInitially ? View.VISIBLE : View.GONE);
 
         final boolean[] expanded = new boolean[] { expandedInitially };
         sectionContents.add(content);
         sectionExpandedStates.add(expanded);
         sectionTitles.add(titleText);
-        final TextView heading = new TextView(activity);
-        sectionHeadings.add(heading);
-        heading.setText((expanded[0] ? "▾  " : "▸  ") + titleText.toUpperCase(java.util.Locale.ROOT));
-        heading.setTextColor(0xFF8DEEFF);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        heading.setTypeface(null, Typeface.BOLD);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.setPadding(dp(12), dp(8), dp(12), dp(8));
-        heading.setMinHeight(dp(40));
-        heading.setClickable(true);
+
+        LinearLayout headerRow = new LinearLayout(activity);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.setPadding(dp(11), dp(7), dp(9), dp(7));
         GradientDrawable headerBg = new GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[] { 0xFF173D54, 0xFF142B3D, 0xFF101B2B });
-        headerBg.setCornerRadius(dp(9));
-        headerBg.setStroke(dp(1), 0xFF29CFE8);
-        heading.setBackground(headerBg);
-        heading.setElevation(dp(2));
+            new int[] { 0x8C14324A, 0x38101C2C });
+        headerBg.setCornerRadius(dp(10));
+        headerRow.setBackground(headerBg);
+        headerRow.setClickable(true);
+        headerRow.setFocusable(true);
 
-        LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        headerParams.topMargin = dp(5);
-        headerParams.bottomMargin = dp(2);
-        panel.addView(heading, headerParams);
-        panel.addView(content, new LinearLayout.LayoutParams(
+        final TextView heading = new TextView(activity);
+        sectionHeadings.add(heading);
+        heading.setText((expanded[0] ? "›  " : "›  ") + titleText.toUpperCase(java.util.Locale.ROOT));
+        heading.setTextColor(0xFFDFF7FF);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        heading.setLetterSpacing(0.035f);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.addView(heading, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView badge = makeChip("0/0");
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        badge.setPadding(dp(7), dp(1), dp(7), dp(1));
+        setChipColor(badge, COLOR_ACTION);
+        sectionBadges.add(badge);
+        headerRow.addView(badge, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(22)));
+
+        View divider = new View(activity);
+        divider.setBackgroundColor(expandedInitially ? 0x4022D3EE : 0x1822D3EE);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+        sectionCard.addView(headerRow);
+        sectionCard.addView(divider, dividerParams);
+        sectionCard.addView(content, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (scrollContent == null) throw new IllegalStateException("Scroll content must exist before sections");
+        scrollContent.addView(sectionCard, cardParams);
 
-        heading.setOnClickListener(new View.OnClickListener() {
+        View.OnClickListener toggleSection = new View.OnClickListener() {
             @Override public void onClick(View v) {
                 expanded[0] = !expanded[0];
                 content.setVisibility(expanded[0] ? View.VISIBLE : View.GONE);
-                heading.setText((expanded[0] ? "▾  " : "▸  ") + titleText.toUpperCase(java.util.Locale.ROOT));
+                heading.setText("›  " + titleText.toUpperCase(java.util.Locale.ROOT));
+                heading.setRotation(expanded[0] ? 0f : 0f);
+                GradientDrawable updatedCard = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] { 0xB80B1A2B, 0xA8091422 });
+                updatedCard.setCornerRadius(dp(12));
+                updatedCard.setStroke(dp(1), expanded[0] ? 0x6B22D3EE : 0x2938BDF8);
+                sectionCard.setBackground(updatedCard);
             }
-        });
+        };
+        headerRow.setOnClickListener(toggleSection);
+        heading.setOnClickListener(toggleSection);
+        badge.setOnClickListener(toggleSection);
         return content;
     }
 
     /** Add a control to the current category; falls back to the panel for top-level controls. */
     private void addCurrentRow(View row) {
-        LinearLayout target = currentSection != null ? currentSection : panel;
+        LinearLayout target = currentSection != null ? currentSection : scrollContent;
         target.addView(row);
     }
 
     private void addCurrentRow(View row, LinearLayout.LayoutParams params) {
-        LinearLayout target = currentSection != null ? currentSection : panel;
+        LinearLayout target = currentSection != null ? currentSection : scrollContent;
         target.addView(row, params);
     }
 
