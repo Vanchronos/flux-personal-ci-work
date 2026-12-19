@@ -33,6 +33,7 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.util.Log;
@@ -295,8 +296,8 @@ final class CheatMenu {
         sectionCard.setBackground(cardBg);
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cardParams.topMargin = dp(2);
-        cardParams.bottomMargin = dp(3);
+        cardParams.topMargin = dp(3);
+        cardParams.bottomMargin = dp(4);
         sectionCards.add(sectionCard);
         sectionCard.setTag(titleText);
 
@@ -700,8 +701,8 @@ final class CheatMenu {
         panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable card = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[] { 0xF21A2940, 0xF10A1222 });
+            GradientDrawable.Orientation.TL_BR,
+            new int[] { 0xD60E1D2E, 0xEB070F1A });
         card.setStroke(dp(1), 0xFF2BCFEA);
         card.setCornerRadius(dp(18));
         panel.setBackground(card);
@@ -722,6 +723,8 @@ final class CheatMenu {
         title.setText("VANCL CREATOR");
         title.setTextColor(0xFFF4FCFF);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setMaxLines(1);
+        title.setEllipsize(TextUtils.TruncateAt.END);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setShadowLayer(4f, 0, 0, 0x5531DDF4);
         title.setLetterSpacing(0.04f);
@@ -736,6 +739,8 @@ final class CheatMenu {
         subtitle.setText(subtitleText);
         subtitle.setTextColor(0xFF71D9EC);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        subtitle.setSingleLine(true);
+        subtitle.setEllipsize(TextUtils.TruncateAt.END);
         subtitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         subtitle.setPadding(0, dp(1), 0, 0);
         dragHandle.addView(subtitle, new LinearLayout.LayoutParams(
@@ -922,8 +927,8 @@ final class CheatMenu {
             1, 8, 1, new int[] { 1, 2, 4, 8 }, false, true);
 
         currentSection = addSection("MAP & INFORMATION", false);
-        revealMap = addToggle(R.string.cheat_reveal_map, SET_REVEAL_MAP);
-        healthBars = addToggle(R.string.cheat_health_bars, SET_HEALTH_BARS);
+        revealMap = addToggle("REVEAL MAP", SET_REVEAL_MAP);
+        healthBars = addToggle("HEALTH BARS", SET_HEALTH_BARS);
         stealthDetection = addToggle("STEALTH DETECTION (ENEMY UNITS)", SET_STEALTH_DETECTION);
 
         currentSection = addSection("UNIT & AI CONTROL", false);
@@ -2139,7 +2144,7 @@ final class CheatMenu {
                 activeCountDot.setBackground(dot);
             }
         }
-        GradientDrawable card = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
+        GradientDrawable card = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
         card.setStroke(dp(1), borderColor);
         card.setCornerRadius(dp(18));
         panel.setBackground(card);
