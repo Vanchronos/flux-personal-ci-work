@@ -29,12 +29,16 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.ScrollView;
@@ -125,6 +129,15 @@ final class CheatMenu {
     private TextView disableAllButton;
     private TextView noteText;
     private View presetBar;
+    private View accentBar;
+    private View scrimView;
+    private EditText searchInput;
+    private TextView npcQuickButton;
+    private TextView rgbButton;
+    private TextView powerModeBadge;
+    private float panelOpacity = 0.84f;
+    private boolean rgbMode = true;
+    private final List<SearchableItem> searchableItems = new ArrayList<>();
     private int expandedPanelHeight;
     private boolean compactMode;
     private final List<LinearLayout> sectionContents = new ArrayList<>();
@@ -191,6 +204,8 @@ final class CheatMenu {
     void closePanel() {
         if (panelRoot != null) panelRoot.setVisibility(View.GONE);
         if (toggleButton != null) toggleButton.setVisibility(View.VISIBLE);
+        if (scrimView != null) scrimView.setVisibility(View.GONE);
+        HotkeyOverlayView.setCheatMenuOpen(false);
     }
 
     void destroy() {
@@ -289,6 +304,88 @@ final class CheatMenu {
     private void addCurrentRow(View row, LinearLayout.LayoutParams params) {
         LinearLayout target = currentSection != null ? currentSection : panel;
         target.addView(row, params);
+    }
+
+    private final class SearchableItem {
+        final View view;
+        final View companion;
+        final String text;
+        final int sectionIndex;
+
+        SearchableItem(View view, View companion, String text, int sectionIndex) {
+            this.view = view;
+            this.companion = companion;
+            this.text = text == null ? "" : text.toLowerCase(java.util.Locale.ROOT);
+            this.sectionIndex = sectionIndex;
+        }
+    }
+
+    private void registerSearchable(View view, View companion, String text) {
+        int sectionIndex = currentSection == null ? -1 : sectionContents.indexOf(currentSection);
+        searchableItems.add(new SearchableItem(view, companion, text, sectionIndex));
+    }
+
+    private String subtitleFor(String label) {
+        String key = label == null ? "" : label.toLowerCase(java.util.Locale.ROOT);
+        if (key.contains("max money")) return "Automatically fill funds";
+        if (key.contains("freeze money")) return "Money does not decrease";
+        if (key.contains("full energy") || key.contains("full power")) return "Power supply always full";
+        if (key.contains("fast build")) return "Build and train instantly";
+        if (key.contains("no cooldown")) return "General powers have no cooldown";
+        if (key.contains("build anywhere+")) return "Relaxed terrain and map-edge placement";
+        if (key.contains("build anywhere")) return "Build anywhere on the map";
+        if (key.contains("damage")) return "Increase unit or turret damage";
+        if (key.contains("fire rate")) return "Fire faster";
+        if (key.contains("tough")) return "Take less damage";
+        if (key.equals("speed")) return "Faster unit movement";
+        if (key.contains("unit speed")) return "Set movement speed from 1x to 8x";
+        if (key.contains("elite")) return "Automatic maximum veterancy";
+        if (key.contains("air ammo")) return "Aircraft never need to reload";
+        if (key.contains("turret detection")) return "Double turret detection range";
+        if (key.contains("perfect tracking")) return "Turrets never miss";
+        if (key.contains("reveal map")) return "Reveal the entire fog of war";
+        if (key.contains("health bars")) return "Show health bars for all units";
+        if (key.contains("stealth detection")) return "Detect enemy stealth units";
+        if (key.contains("npc stop")) return "Freeze all AI players in single-player";
+        if (key.contains("auto heal")) return "Automatically heal units";
+        if (key.contains("auto repair")) return "Automatically repair units and buildings";
+        if (key.contains("energy bonus") || key.contains("extra power")) return "Add power production in kilowatts";
+        if (key.contains("general points")) return "Add General points";
+        if (key.contains("max rank")) return "Set your General to the highest rank";
+        if (key.contains("repair")) return "Repair owned buildings";
+        if (key.contains("capture")) return "Capture nearby neutral structures instantly";
+        if (key.contains("heal")) return "Heal units and repair structures";
+        if (key.contains("turret range")) return "Multiply turret weapon range";
+        if (key.contains("turret fire speed")) return "Multiply turret rate of fire";
+        return "Toggle this cheat option";
+    }
+
+    private void applySearchFilter(String queryText) {
+        String q = queryText == null ? "" : queryText.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean searching = !q.isEmpty();
+        boolean[] sectionMatches = new boolean[sectionContents.size()];
+        for (SearchableItem item : searchableItems) {
+            boolean match = !searching || item.text.contains(q);
+            item.view.setVisibility(match ? View.VISIBLE : View.GONE);
+            if (item.companion != null) item.companion.setVisibility(match ? View.VISIBLE : View.GONE);
+            if (match && item.sectionIndex >= 0 && item.sectionIndex < sectionMatches.length) {
+                sectionMatches[item.sectionIndex] = true;
+            }
+        }
+        for (int i = 0; i < sectionContents.size(); i++) {
+            boolean show = !searching || sectionMatches[i];
+            sectionHeadings.get(i).setVisibility(show && !compactMode ? View.VISIBLE : View.GONE);
+            sectionContents.get(i).setVisibility(show && (searching || sectionExpandedStates.get(i)[0]) && !compactMode
+                ? View.VISIBLE : View.GONE);
+        }
+        if (quickAccessView != null) quickAccessView.setVisibility(searching || compactMode ? View.GONE : View.VISIBLE);
+        if (presetBar != null) presetBar.setVisibility(searching || compactMode ? View.GONE : View.VISIBLE);
+        if (disableAllButton != null) disableAllButton.setVisibility(searching || compactMode ? View.GONE : View.VISIBLE);
+        if (noteText != null) noteText.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        if (rgbButton != null && rgbButton.getParent() != null) {
+            View footer = (View) rgbButton.getParent();
+            footer.setVisibility(compactMode ? View.GONE : View.VISIBLE);
+        }
     }
 
     /** Turns off toggle controls only. One-shot actions and the energy +/- amount are not executed. */
