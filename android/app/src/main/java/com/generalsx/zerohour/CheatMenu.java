@@ -869,15 +869,15 @@ final class CheatMenu {
         currentSection = addSection("TURRET & WEAPON CONTROL", true);
         turretDetection = addToggle("TURRET DETECTION X2", SET_TURRET_DETECTION);
         turretAccuracy = addToggle("PERFECT TRACKING (NO MISS)", SET_TURRET_ACCURACY);
-        turretRangeSlider = addValueSlider("TURRET RANGE", SET_TURRET_RANGE, QUERY_TURRET_RANGE_MULT);
-        turretDamageSlider = addValueSlider("TURRET DAMAGE", SET_TURRET_DAMAGE_MULT, QUERY_TURRET_DAMAGE_MULT);
-        turretFireSpeedSlider = addValueSlider("TURRET FIRE SPEED", SET_TURRET_FIRE_SPEED, QUERY_TURRET_FIRE_SPEED_MULT);
+        turretRangeSlider = addValueSlider("Turret Range", SET_TURRET_RANGE, QUERY_TURRET_RANGE_MULT);
+        turretDamageSlider = addValueSlider("Turret Damage", SET_TURRET_DAMAGE_MULT, QUERY_TURRET_DAMAGE_MULT);
+        turretFireSpeedSlider = addValueSlider("Turret Fire Speed", SET_TURRET_FIRE_SPEED, QUERY_TURRET_FIRE_SPEED_MULT);
 
         currentSection = addSection("ECONOMY & POWER", false);
         maxMoney = addToggle("MAX MONEY", SET_MAX_MONEY);
         freezeMoney = addToggle("FREEZE MONEY", SET_FREEZE_MONEY);
         energyFull = addToggle("FULL ENERGY", SET_ENERGY_FULL);
-        energyBonusStepper = addValueSlider("ENERGY BONUS", SET_ENERGY_BONUS, QUERY_ENERGY_BONUS,
+        energyBonusStepper = addValueSlider("Energy Bonus", SET_ENERGY_BONUS, QUERY_ENERGY_BONUS,
             0, 2000, 100, new int[] { 0, 500, 1000, 2000 }, true, false);
 
         currentSection = addSection("BUILD & SUPPORT", false);
@@ -893,7 +893,7 @@ final class CheatMenu {
         speed = addToggle("SPEED", SET_SPEED);
         elite = addToggle("ELITE", SET_ELITE);
         airAmmo = addToggle("AIR AMMO", SET_AIR_AMMO);
-        unitSpeedStepper = addValueSlider("UNIT SPEED", SET_SPEED_MULT, QUERY_SPEED_MULT,
+        unitSpeedStepper = addValueSlider("Unit Speed", SET_SPEED_MULT, QUERY_SPEED_MULT,
             1, 8, 1, new int[] { 1, 2, 4, 8 }, false, true);
 
         currentSection = addSection("MAP & INFORMATION", false);
@@ -1466,13 +1466,16 @@ final class CheatMenu {
         quickToggles.add(new QuickToggle("PERFECT TRACKING", turretAccuracy));
         quickToggles.add(new QuickToggle("STEALTH DETECTION", stealthDetection));
 
-        for (int start = 0; start < quickToggles.size(); start += 3) {
+        float screenWidthDp = activity.getResources().getDisplayMetrics().widthPixels
+            / activity.getResources().getDisplayMetrics().density;
+        final int quickColumns = screenWidthDp <= 440f ? 2 : 3;
+        for (int start = 0; start < quickToggles.size(); start += quickColumns) {
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (start > 0) rowParams.topMargin = dp(6);
-            for (int i = start; i < Math.min(start + 3, quickToggles.size()); i++) {
+            for (int i = start; i < Math.min(start + quickColumns, quickToggles.size()); i++) {
                 QuickToggle quick = quickToggles.get(i);
                 LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(0, dp(38), 1f);
                 if (i > start) chipParams.leftMargin = dp(6);
@@ -1806,7 +1809,7 @@ final class CheatMenu {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, dp(6), 0, dp(2));
 
-        TextView points = makeChip(activity.getString(R.string.cheat_add_points, GENERAL_POINTS_PER_TAP));
+        TextView points = makeChip("+5 GENERAL PTS");
         setChipColor(points, COLOR_ACTION);
         points.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { runAction(ACT_ADD_GENERAL_POINTS, GENERAL_POINTS_PER_TAP); }
@@ -1815,7 +1818,7 @@ final class CheatMenu {
         pointsParams.rightMargin = dp(6);
         row.addView(points, pointsParams);
 
-        TextView rank = makeChip(activity.getString(R.string.cheat_max_rank));
+        TextView rank = makeChip("MAX RANK");
         setChipColor(rank, COLOR_ACTION);
         rank.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { runAction(ACT_MAX_RANK, 0); }
@@ -2037,11 +2040,11 @@ final class CheatMenu {
     private void updateAppearanceControls() {
         if (rgbButton != null) {
             rgbButton.setText("RGB");
-            setChipColor(rgbButton, rgbMode ? COLOR_ON : COLOR_BUTTON);
+            setChipColor(rgbButton, rgbMode ? COLOR_ACTION : COLOR_BUTTON);
         }
         for (int i = 0; i < opacityChips.size(); i++) {
             setChipColor(opacityChips.get(i),
-                Math.abs(panelOpacity - opacityValues.get(i)) < 0.01f ? COLOR_ON : COLOR_BUTTON);
+                Math.abs(panelOpacity - opacityValues.get(i)) < 0.01f ? COLOR_ACTION : COLOR_BUTTON);
         }
     }
 
