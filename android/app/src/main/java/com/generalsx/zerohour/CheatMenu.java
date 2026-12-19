@@ -890,6 +890,10 @@ final class CheatMenu {
         rgbButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 rgbMode = !rgbMode;
+                handler.removeCallbacks(rgbAnimation);
+                if (rgbMode && isPanelShown() && npcStop != null && !npcStop.isOn()) {
+                    handler.postDelayed(rgbAnimation, 90);
+                }
                 updateAppearanceControls();
                 updatePanelTheme();
                 Toast.makeText(activity, "RGB Mode: " + (rgbMode ? "ON" : "OFF"), Toast.LENGTH_SHORT).show();
@@ -1261,7 +1265,7 @@ final class CheatMenu {
             });
         }
         presetBar = bar;
-        panel.addView(bar);
+        if (scrollContent != null) scrollContent.addView(bar);
     }
 
     private void applyPreset(String mode) {
@@ -1897,6 +1901,10 @@ final class CheatMenu {
             if (scrimView != null) scrimView.setVisibility(View.VISIBLE);
             HotkeyOverlayView.setCheatMenuOpen(true);
             refresh();
+            if (rgbMode && npcStop != null && !npcStop.isOn()) {
+                handler.removeCallbacks(rgbAnimation);
+                handler.postDelayed(rgbAnimation, 90);
+            }
         }
     }
 
@@ -1992,11 +2000,24 @@ final class CheatMenu {
         }
         if (powerModeBadge != null) powerModeBadge.setVisibility(powerMode ? View.VISIBLE : View.GONE);
         if (npcQuickButton != null) {
-            npcQuickButton.setText(powerMode
-                ? "⚡ NPC STOP (ALLY + ENEMY)  •  POWER ON"
-                : "⚡ NPC STOP (ALLY + ENEMY)  •  OFF");
-            setChipColor(npcQuickButton, powerMode ? COLOR_POWER_RED : 0xFF5B3940);
+            npcQuickButton.setText("⚡  NPC STOP (ALLY + ENEMY)");
+            npcQuickButton.setTextColor(powerMode ? 0xFFFFCDD5 : 0xFFE6F3FC);
         }
+        if (npcQuickState != null) {
+            npcQuickState.setText(powerMode ? "POWER ON" : "OFF");
+            setChipColor(npcQuickState, powerMode ? COLOR_POWER_RED : COLOR_BUTTON);
+        }
+        if (npcQuickContainer != null) {
+            GradientDrawable npcBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                powerMode
+                    ? new int[] { 0xB84A1723, 0xA0180B16 }
+                    : new int[] { 0xB61A2635, 0x8C111A27 });
+            npcBg.setCornerRadius(dp(10));
+            npcBg.setStroke(dp(1), powerMode ? 0xB8FB7185 : 0x557C3E50);
+            npcQuickContainer.setBackground(npcBg);
+        }
+        for (ToggleRow row : toggleRows) row.applyMode(powerMode);
         if (statusText != null) {
             statusText.setTextColor(powerMode ? 0xFFFF8796
                 : (query(QUERY_AVAILABLE) != 0 ? 0xFF7FD99A : 0xFFFFB74D));
