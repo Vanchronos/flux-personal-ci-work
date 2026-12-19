@@ -149,6 +149,7 @@ final class CheatMenu {
     private LinearLayout npcQuickContainer;
     private TextView rgbButton;
     private TextView powerModeBadge;
+    private TextView brandMark;
     private float panelOpacity = 0.84f;
     private boolean rgbMode = true;
     private int lastThemePowerMode = -1;
@@ -744,7 +745,7 @@ final class CheatMenu {
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(dp(14), dp(12), dp(14), dp(10));
-        TextView brandMark = makeChip("V");
+        brandMark = makeChip("V");
         brandMark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         brandMark.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         styleHeaderButton(brandMark, 0xFF164A60, 0xFF2DDBF2);
@@ -2026,6 +2027,21 @@ final class CheatMenu {
         if (nativeMissing) {
             statusText.setText(R.string.cheat_status_no_native);
             statusText.setTextColor(0xFFEF5350);
+            if (activeCountText != null) {
+                activeCountText.setText("JNI ERROR");
+                activeCountText.setTextColor(0xFFFFCDD5);
+            }
+            if (activeCountPill != null) {
+                GradientDrawable errorPill = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] { 0xD47F1D1D, 0xC2450A0A });
+                errorPill.setCornerRadius(dp(9));
+                errorPill.setStroke(dp(1), 0xCCFB7185);
+                activeCountPill.setBackground(errorPill);
+            }
+            if (searchInput != null) {
+                searchInput.setHint("ERROR: Cheat functions are not linked in this engine");
+            }
             return;
         }
         statusText.setText(available != 0 ? R.string.cheat_status_ready : R.string.cheat_status_unavailable);
@@ -2096,7 +2112,11 @@ final class CheatMenu {
                 Color.argb(alphaBottom, 7, 15, 26)
             };
         }
-        int borderColor = powerMode ? COLOR_POWER_RED : COLOR_CYAN;
+        float pulse = (float) ((Math.sin((System.currentTimeMillis() % 2400L)
+            * (Math.PI * 2.0 / 2400.0)) + 1.0) * 0.5);
+        int borderColor = powerMode
+            ? Color.rgb(Math.round(220 + 35 * pulse), Math.round(38 + 54 * pulse), Math.round(38 + 74 * pulse))
+            : COLOR_CYAN;
         if (rgbMode && !powerMode) {
             float hue = (float) ((System.currentTimeMillis() / 35L) % 360L);
             borderColor = Color.HSVToColor(new float[] { hue, 0.78f, 1.0f });
@@ -2125,18 +2145,33 @@ final class CheatMenu {
         panel.setBackground(card);
 
         if (accentBar != null) {
-            int accentA = powerMode ? 0xFFFF526C : (rgbMode
+            int accentA = powerMode ? 0xFF450A0A : (rgbMode
                 ? Color.HSVToColor(new float[] { (float) ((System.currentTimeMillis() / 35L) % 360L), 0.8f, 1.0f })
                 : COLOR_CYAN);
-            int accentB = powerMode ? 0xFF9C3150 : (rgbMode
-                ? Color.HSVToColor(new float[] { (float) (((System.currentTimeMillis() / 35L) + 115L) % 360L), 0.75f, 1.0f })
-                : 0xFF31D59B);
+            int accentB = powerMode
+                ? Color.rgb(Math.round(220 + 35 * pulse), Math.round(38 + 54 * pulse), Math.round(38 + 74 * pulse))
+                : (rgbMode
+                    ? Color.HSVToColor(new float[] { (float) (((System.currentTimeMillis() / 35L) + 115L) % 360L), 0.75f, 1.0f })
+                    : 0xFF31D59B);
             GradientDrawable bar = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] { accentA, accentB, 0x0031D59B });
+                powerMode
+                    ? new int[] { 0xFF450A0A, accentB, 0xFFFF4D6D, 0xFFF97316, accentB, 0xFF450A0A }
+                    : new int[] { accentA, accentB, 0x0031D59B });
             bar.setCornerRadius(dp(2));
             accentBar.setBackground(bar);
         }
         if (powerModeBadge != null) powerModeBadge.setVisibility(powerMode ? View.VISIBLE : View.GONE);
+        if (brandMark != null) {
+            GradientDrawable brandBg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                powerMode
+                    ? new int[] { 0x99DC2626, 0xB87F1D1D }
+                    : new int[] { 0x3822D3EE, 0x2634D399 });
+            brandBg.setCornerRadius(dp(10));
+            brandBg.setStroke(dp(1), powerMode ? 0xD8F87171 : 0x8C22D3EE);
+            brandMark.setBackground(brandBg);
+            brandMark.setTextColor(powerMode ? 0xFFFFF1F2 : 0xFFBDF4FF);
+        }
         int powerState = powerMode ? 1 : 0;
         if (lastThemePowerMode != powerState) {
             lastThemePowerMode = powerState;
