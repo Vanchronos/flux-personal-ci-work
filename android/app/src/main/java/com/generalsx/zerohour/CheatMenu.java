@@ -110,6 +110,7 @@ final class CheatMenu {
     private static final int COLOR_BUTTON = 0xFF17364D;
     private static final int COLOR_CYAN = 0xFF24CFE8;
     private static final int COLOR_ACTION = 0xFF126C89;
+    private static final int COLOR_POWER_RED = 0xFFE53E52;
 
     private final Activity activity;
     private final ViewGroup parent;
@@ -123,6 +124,7 @@ final class CheatMenu {
     private TextView minimizeButton;
     private TextView disableAllButton;
     private TextView noteText;
+    private View presetBar;
     private int expandedPanelHeight;
     private boolean compactMode;
     private final List<LinearLayout> sectionContents = new ArrayList<>();
@@ -187,9 +189,8 @@ final class CheatMenu {
     }
 
     void closePanel() {
-        if (panelRoot != null) {
-            panelRoot.setVisibility(View.GONE);
-        }
+        if (panelRoot != null) panelRoot.setVisibility(View.GONE);
+        if (toggleButton != null) toggleButton.setVisibility(View.VISIBLE);
     }
 
     void destroy() {
@@ -464,7 +465,7 @@ final class CheatMenu {
         dragHandle.setClickable(true);
 
         TextView title = new TextView(activity);
-        title.setText("GENERALS X");
+        title.setText("VANCL CREATOR");
         title.setTextColor(0xFFF4FBFF);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -474,7 +475,7 @@ final class CheatMenu {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView subtitle = new TextView(activity);
-        subtitle.setText("TACTICAL COMMAND  //  CYBER-HYBRID");
+        subtitle.setText("TACTICAL CHEAT MENU  //  RGB CONTROL");
         subtitle.setTextColor(0xFF71D9EC);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         subtitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -557,25 +558,25 @@ final class CheatMenu {
 
         // Compact tactical categories. Existing ToggleRow objects and native IDs remain unchanged.
         currentSection = addSection("ECONOMY & POWER", true);
-        maxMoney = addToggle(R.string.cheat_max_money, SET_MAX_MONEY);
-        freezeMoney = addToggle(R.string.cheat_freeze_money, SET_FREEZE_MONEY);
-        energyFull = addToggle(R.string.cheat_energy_full, SET_ENERGY_FULL);
+        maxMoney = addToggle("MAX MONEY", SET_MAX_MONEY);
+        freezeMoney = addToggle("FREEZE MONEY", SET_FREEZE_MONEY);
+        energyFull = addToggle("FULL ENERGY", SET_ENERGY_FULL);
         addEnergyRow();
 
         currentSection = addSection("BUILD & SUPPORT", false);
-        fastBuild = addToggle(R.string.cheat_fast_build, SET_FAST_BUILD);
-        noCooldown = addToggle(R.string.cheat_no_cooldown, SET_NO_COOLDOWN);
-        buildAnywhere = addToggle(R.string.cheat_build_anywhere, SET_BUILD_ANYWHERE);
+        fastBuild = addToggle("FAST BUILD", SET_FAST_BUILD);
+        noCooldown = addToggle("NO COOLDOWN", SET_NO_COOLDOWN);
+        buildAnywhere = addToggle("BUILD ANYWHERE", SET_BUILD_ANYWHERE);
         buildAnywhereExt = addToggle("BUILD ANYWHERE+ (UNEVEN / MAP EDGE)", SET_BUILD_ANYWHERE_EXT);
 
         currentSection = addSection("COMBAT ENHANCEMENTS", false);
-        damage = addToggle(R.string.cheat_damage, SET_DAMAGE);
-        fireRate = addToggle(R.string.cheat_fire_rate, SET_FIRE_RATE);
-        tough = addToggle(R.string.cheat_tough, SET_TOUGH);
-        speed = addToggle(R.string.cheat_speed, SET_SPEED);
+        damage = addToggle("DAMAGE", SET_DAMAGE);
+        fireRate = addToggle("FIRE RATE", SET_FIRE_RATE);
+        tough = addToggle("TOUGH", SET_TOUGH);
+        speed = addToggle("SPEED", SET_SPEED);
         addSpeedMultRow();
-        elite = addToggle(R.string.cheat_elite, SET_ELITE);
-        airAmmo = addToggle(R.string.cheat_air_ammo, SET_AIR_AMMO);
+        elite = addToggle("ELITE", SET_ELITE);
+        airAmmo = addToggle("AIR AMMO", SET_AIR_AMMO);
 
         currentSection = addSection("TURRET & WEAPON CONTROL", true);
         turretRangeSlider = addValueSlider("TURRET RANGE", SET_TURRET_RANGE, QUERY_TURRET_RANGE_MULT);
@@ -598,10 +599,11 @@ final class CheatMenu {
         addActionRow();
         currentSection = null;
         addQuickAccess();
+        addPresetBar();
         addDisableAllButton();
 
         noteText = new TextView(activity);
-        noteText.setText("GX // TACTICAL OVERLAY  •  SINGLE PLAYER");
+        noteText.setText("CRAFTED BY VANCHRONOS  •  SINGLE PLAYER");
         noteText.setTextColor(0xFF6C9CAA);
         noteText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         noteText.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
@@ -774,6 +776,76 @@ final class CheatMenu {
         }
     }
 
+    /** Compact one-tap profiles matching the Vancl Creator design reference. */
+    private void addPresetBar() {
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(0, dp(2), 0, dp(5));
+        String[] names = { "SKIRMISH", "SANDBOX", "STEALTH", "RESET ALL" };
+        final int[] fills = { 0xFF15566C, 0xFF1A654D, 0xFF4C3E79, 0xFF7D2939 };
+        for (int i = 0; i < names.length; i++) {
+            final String mode = names[i];
+            TextView chip = makeChip(mode);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+            chip.setMaxLines(1);
+            setChipColor(chip, fills[i]);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(34), 1f);
+            if (i > 0) lp.leftMargin = dp(4);
+            bar.addView(chip, lp);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { applyPreset(mode); }
+            });
+        }
+        presetBar = bar;
+        panel.addView(bar, Math.min(4, panel.getChildCount()));
+    }
+
+    private void applyPreset(String mode) {
+        if (nativeMissing || query(QUERY_AVAILABLE) == 0) {
+            Toast.makeText(activity, R.string.cheat_status_unavailable, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] enabled;
+        int newSpeed, newRange, newDamage, newFire, newEnergy;
+        if ("SKIRMISH".equals(mode)) {
+            enabled = new String[] { "MAX MONEY", "FAST BUILD", "NO COOLDOWN", "REVEAL MAP",
+                "PERFECT TRACKING (NO MISS)", "STEALTH DETECTION (ENEMY UNITS)" };
+            newSpeed = 1; newRange = 2; newDamage = 2; newFire = 2; newEnergy = 500;
+        } else if ("SANDBOX".equals(mode)) {
+            enabled = new String[] { "MAX MONEY", "FREEZE MONEY", "FULL ENERGY", "FAST BUILD",
+                "NO COOLDOWN", "BUILD ANYWHERE", "BUILD ANYWHERE+ (UNEVEN / MAP EDGE)",
+                "REVEAL MAP", "HEALTH BARS", "ELITE", "AUTO REPAIR UNITS / BUILDINGS" };
+            newSpeed = 3; newRange = 5; newDamage = 5; newFire = 5; newEnergy = 2000;
+        } else if ("STEALTH".equals(mode)) {
+            enabled = new String[] { "REVEAL MAP", "STEALTH DETECTION (ENEMY UNITS)",
+                "PERFECT TRACKING (NO MISS)", "TURRET DETECTION X2", "AIR AMMO" };
+            newSpeed = 2; newRange = 3; newDamage = 1; newFire = 2; newEnergy = 0;
+        } else {
+            enabled = new String[0];
+            newSpeed = 1; newRange = 1; newDamage = 1; newFire = 1; newEnergy = 0;
+        }
+        for (ToggleRow row : toggleRows) {
+            boolean turnOn = false;
+            for (String label : enabled) {
+                if (row.matchesPresetLabel(label)) { turnOn = true; break; }
+            }
+            row.setOn(turnOn);
+            set(row.id, turnOn ? 1 : 0);
+        }
+        setSpeedMult(newSpeed);
+        turretRangeSlider.setValue(newRange, true);
+        turretDamageSlider.setValue(newDamage, true);
+        turretFireSpeedSlider.setValue(newFire, true);
+        energyBonus = newEnergy;
+        set(SET_ENERGY_BONUS, energyBonus);
+        updateEnergyLabel();
+        updateActiveCount();
+        updateQuickToggleStates();
+        updatePanelTheme();
+        Toast.makeText(activity, "VANCL CREATOR • " + mode, Toast.LENGTH_SHORT).show();
+    }
+
     /** Quick shortcuts point at the real toggle rows, so state stays shared with each category. */
     private void addQuickAccess() {
         LinearLayout box = new LinearLayout(activity);
@@ -854,12 +926,14 @@ final class CheatMenu {
     private final class ToggleRow {
         private final TextView chip;
         private final int id;
+        private final CharSequence labelText;
         private boolean on;
 
         ToggleRow(int labelRes, final int id) { this(activity.getText(labelRes), id); }
 
         ToggleRow(CharSequence labelText, final int id) {
             this.id = id;
+            this.labelText = labelText;
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -917,6 +991,10 @@ final class CheatMenu {
         }
 
         boolean isOn() { return on; }
+
+        boolean matchesPresetLabel(String label) {
+            return labelText != null && labelText.toString().equalsIgnoreCase(label);
+        }
 
         void disable() {
             setOn(false);
@@ -1190,6 +1268,7 @@ final class CheatMenu {
             closePanel();
         } else {
             panelRoot.setVisibility(View.VISIBLE);
+            if (toggleButton != null) toggleButton.setVisibility(View.GONE);
             refresh();
         }
     }
@@ -1239,6 +1318,21 @@ final class CheatMenu {
         updateSpeedMultLabel();
         updateActiveCount();
         updateQuickToggleStates();
+        updatePanelTheme();
+    }
+
+    private void updatePanelTheme() {
+        if (panel == null || npcStop == null) return;
+        boolean powerMode = npcStop.isOn();
+        GradientDrawable card = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            powerMode
+                ? new int[] { 0xF24A1723, 0xF1120B16 }
+                : new int[] { 0xF21A2940, 0xF10A1222 });
+        card.setStroke(dp(1), powerMode ? COLOR_POWER_RED : COLOR_CYAN);
+        card.setCornerRadius(dp(16));
+        panel.setBackground(card);
+        if (statusText != null) statusText.setTextColor(powerMode ? 0xFFFF8796 : 0xFF7FD99A);
     }
 
     private int dp(int value) {
