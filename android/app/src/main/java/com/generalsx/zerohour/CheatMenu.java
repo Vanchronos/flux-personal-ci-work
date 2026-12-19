@@ -830,7 +830,7 @@ final class CheatMenu {
         int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
         int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
         int panelWidth = Math.max(dp(240), screenWidth - dp(28));
-        expandedPanelHeight = Math.min(dp(720), Math.max(dp(360), screenHeight - dp(32)));
+        expandedPanelHeight = Math.max(dp(100), Math.min(dp(720), screenHeight - dp(32)));
         RelativeLayout.LayoutParams panelParams =
             new RelativeLayout.LayoutParams(panelWidth, expandedPanelHeight);
         panelParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
