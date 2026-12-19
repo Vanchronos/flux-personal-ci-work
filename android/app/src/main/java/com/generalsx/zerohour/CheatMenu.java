@@ -2199,28 +2199,6 @@ final class CheatMenu {
             if (turretRangeSlider != null) turretRangeSlider.setValue(turretRangeSlider.value, false);
             if (turretDamageSlider != null) turretDamageSlider.setValue(turretDamageSlider.value, false);
             if (turretFireSpeedSlider != null) turretFireSpeedSlider.setValue(turretFireSpeedSlider.value, false);
-            if (toggleButton != null) {
-                int activeCount = 0;
-                for (ToggleRow row : toggleRows) if (row.isOn()) activeCount++;
-                int fabBorder;
-                int[] fabColors;
-                if (powerMode) {
-                    fabBorder = 0xE8FB7185;
-                    fabColors = new int[] { 0xE67F1D1D, 0xE62D080C };
-                } else {
-                    fabBorder = rgbMode
-                        ? Color.HSVToColor(new float[] { (float) ((System.currentTimeMillis() / 35L) % 360L), 0.72f, 1f })
-                        : (activeCount > 0 ? 0xCC34D399 : 0x9C22D3EE);
-                    fabColors = activeCount > 0
-                        ? new int[] { 0xD10B2C2A, 0xC20A2728 }
-                        : new int[] { 0xD10A1826, 0xC20A1C2A };
-                }
-                GradientDrawable fabBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fabColors);
-                fabBg.setCornerRadius(dp(24));
-                fabBg.setStroke(dp(1), fabBorder);
-                toggleButton.setBackground(fabBg);
-                if (toggleDot != null) toggleDot.setTextColor(powerMode ? 0xFFFF3B5C : (activeCount > 0 ? 0xFF34D399 : COLOR_CYAN));
-            }
             if (scrimView != null) {
                 if (powerMode) {
                     GradientDrawable dimmer = new GradientDrawable();
@@ -2232,6 +2210,31 @@ final class CheatMenu {
                     scrimView.setBackgroundColor(0x47040A12);
                 }
             }
+        }
+        if (toggleButton != null) {
+            int activeCount = 0;
+            for (ToggleRow row : toggleRows) if (row.isOn()) activeCount++;
+            int fabBorder;
+            int[] fabColors;
+            if (powerMode) {
+                fabBorder = Math.round(220 + 35 * pulse) << 24
+                    | Math.round(38 + 54 * pulse) << 16
+                    | Math.round(38 + 74 * pulse) << 8 | 0xFF;
+            } else {
+                fabBorder = rgbMode
+                    ? Color.HSVToColor(new float[] { (float) ((System.currentTimeMillis() / 35L) % 360L), 0.72f, 1f })
+                    : (activeCount > 0 ? 0xCC34D399 : 0x9C22D3EE);
+            }
+            fabColors = powerMode
+                ? new int[] { 0xE67F1D1D, 0xE62D080C }
+                : (activeCount > 0
+                    ? new int[] { 0xD10B2C2A, 0xC20A2728 }
+                    : new int[] { 0xD10A1826, 0xC20A1C2A });
+            GradientDrawable fabBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fabColors);
+            fabBg.setCornerRadius(dp(24));
+            fabBg.setStroke(dp(1), fabBorder);
+            toggleButton.setBackground(fabBg);
+            if (toggleDot != null) toggleDot.setTextColor(powerMode ? 0xFFFF3B5C : (activeCount > 0 ? 0xFF34D399 : COLOR_CYAN));
         }
         if (statusText != null) {
             statusText.setTextColor(powerMode ? 0xFFFF8796
