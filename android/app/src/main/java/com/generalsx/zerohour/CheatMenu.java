@@ -39,6 +39,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.ScrollView;
@@ -121,8 +122,11 @@ final class CheatMenu {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private TextView toggleButton;
-    private ScrollView panelRoot;
+    private LinearLayout panelRoot;
     private LinearLayout panel;
+    private ScrollView panelScroll;
+    private LinearLayout scrollContent;
+    private LinearLayout footerContainer;
     private LinearLayout currentSection;
     private TextView activeCountText;
     private TextView minimizeButton;
@@ -133,6 +137,8 @@ final class CheatMenu {
     private View scrimView;
     private EditText searchInput;
     private TextView npcQuickButton;
+    private TextView npcQuickState;
+    private LinearLayout npcQuickContainer;
     private TextView rgbButton;
     private TextView powerModeBadge;
     private float panelOpacity = 0.84f;
@@ -141,7 +147,9 @@ final class CheatMenu {
     private int expandedPanelHeight;
     private boolean compactMode;
     private final List<LinearLayout> sectionContents = new ArrayList<>();
+    private final List<LinearLayout> sectionCards = new ArrayList<>();
     private final List<TextView> sectionHeadings = new ArrayList<>();
+    private final List<TextView> sectionBadges = new ArrayList<>();
     private final List<boolean[]> sectionExpandedStates = new ArrayList<>();
     private final List<String> sectionTitles = new ArrayList<>();
     private final List<ToggleRow> toggleRows = new ArrayList<>();
@@ -166,6 +174,8 @@ final class CheatMenu {
     private ToggleRow npcStop;
     private ToggleRow autoHealUnits;
     private ToggleRow autoRepairAll;
+    private ValueSlider energyBonusStepper;
+    private ValueSlider unitSpeedStepper;
     private ValueSlider turretFireSpeedSlider;
     private ValueSlider turretRangeSlider;
     private ValueSlider turretDamageSlider;
@@ -185,6 +195,15 @@ final class CheatMenu {
         @Override public void run() {
             refresh();
             handler.postDelayed(this, 1000);
+        }
+    };
+
+    // The preview animates only the panel chrome. Keep the native animation lightweight.
+    private final Runnable rgbAnimation = new Runnable() {
+        @Override public void run() {
+            if (!isPanelShown() || !rgbMode || npcStop == null || npcStop.isOn()) return;
+            updatePanelTheme();
+            handler.postDelayed(this, 90);
         }
     };
 
@@ -208,11 +227,13 @@ final class CheatMenu {
         if (panelRoot != null) panelRoot.setVisibility(View.GONE);
         if (toggleButton != null) toggleButton.setVisibility(View.VISIBLE);
         if (scrimView != null) scrimView.setVisibility(View.GONE);
+        handler.removeCallbacks(rgbAnimation);
         HotkeyOverlayView.setCheatMenuOpen(false);
     }
 
     void destroy() {
         handler.removeCallbacks(poll);
+        handler.removeCallbacks(rgbAnimation);
         HotkeyOverlayView.setCheatMenuOpen(false);
     }
 
