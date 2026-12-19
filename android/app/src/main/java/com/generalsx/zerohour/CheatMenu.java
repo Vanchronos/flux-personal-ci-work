@@ -620,7 +620,7 @@ final class CheatMenu {
 
         // Dim the game behind the panel, matching the supplied glass-overlay design.
         scrimView = new View(activity);
-        scrimView.setBackgroundColor(0x99040A12);
+        scrimView.setBackgroundColor(0x47040A12);
         scrimView.setVisibility(View.GONE);
         scrimView.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { closePanel(); }
@@ -640,7 +640,7 @@ final class CheatMenu {
         panel.setElevation(dp(8));
         panel.setClickable(true); // swallow touches so they do not reach the game underneath
         int pad = dp(14);
-        panel.setPadding(pad, pad, pad, pad);
+        panel.setPadding(0, 0, 0, 0);
 
         // CYBER_HYBRID_UI_V2: branded, draggable header and compact control buttons.
         final LinearLayout dragHandle = new LinearLayout(activity);
@@ -651,8 +651,8 @@ final class CheatMenu {
 
         TextView title = new TextView(activity);
         title.setText("VANCL CREATOR");
-        title.setTextColor(0xFFF4FBFF);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        title.setTextColor(0xFF6EE7B7);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setShadowLayer(4f, 0, 0, 0x5531DDF4);
         title.setLetterSpacing(0.04f);
@@ -660,7 +660,7 @@ final class CheatMenu {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView subtitle = new TextView(activity);
-        subtitle.setText("TACTICAL CHEAT MENU  //  RGB CONTROL");
+        subtitle.setText("TACTICAL OVERLAY  //  CYBER-HYBRID");
         subtitle.setTextColor(0xFF71D9EC);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         subtitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -671,6 +671,7 @@ final class CheatMenu {
         LinearLayout topBar = new LinearLayout(activity);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(14), dp(12), dp(14), dp(10));
         TextView brandMark = makeChip("V");
         brandMark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         brandMark.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -717,54 +718,65 @@ final class CheatMenu {
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
         accentParams.topMargin = dp(7);
         accentParams.bottomMargin = dp(8);
-        panel.addView(accentBar, accentParams);
+        panel.addView(accentBar, 0, accentParams);
 
-        LinearLayout statusRow = new LinearLayout(activity);
-        statusRow.setOrientation(LinearLayout.HORIZONTAL);
-        statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        // The search field and active count share a fixed toolbar, as in the HTML preview.
         statusText = new TextView(activity);
-        statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        statusText.setTextColor(0xFFFFC36A);
-        statusText.setMaxLines(2);
-        statusText.setPadding(dp(9), dp(7), dp(9), dp(7));
-        GradientDrawable statusPill = new GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[] { 0xFF1A3448, 0xFF182333 });
-        statusPill.setStroke(dp(1), 0xFF3A687D);
-        statusPill.setCornerRadius(dp(8));
-        statusText.setBackground(statusPill);
-        statusRow.addView(statusText, new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        activeCountText = makeChip("ACTIVE  0/0");
+        statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        statusText.setTextColor(0xFF8FB2C9);
+        activeCountText = makeChip("0/21");
         activeCountText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        activeCountText.setPadding(dp(10), 0, dp(10), 0);
         setChipColor(activeCountText, COLOR_ACTION);
-        LinearLayout.LayoutParams countParams = new LinearLayout.LayoutParams(dp(96), dp(30));
-        countParams.leftMargin = dp(6);
-        statusRow.addView(activeCountText, countParams);
-        LinearLayout.LayoutParams statusRowParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        statusRowParams.bottomMargin = dp(7);
-        panel.addView(statusRow, statusRowParams);
 
         searchInput = new EditText(activity);
         searchInput.setSingleLine(true);
         searchInput.setTextColor(0xFFF0FAFF);
-        searchInput.setHintTextColor(0xFF7893A4);
+        searchInput.setHintTextColor(0xB38FB2C9);
         searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         searchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        searchInput.setHint("Search cheats (e.g. money, turret, speed)...");
+        searchInput.setHint("⌕  Search cheats (e.g. money, turret, speed)...");
         searchInput.setContentDescription("Search cheats");
-        searchInput.setPadding(dp(12), dp(2), dp(12), dp(2));
+        searchInput.setPadding(dp(12), 0, dp(10), 0);
         GradientDrawable searchBg = new GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[] { 0xFF132638, 0xFF101B2B });
+            new int[] { 0x94060F1A, 0xA00B1827 });
         searchBg.setCornerRadius(dp(9));
-        searchBg.setStroke(dp(1), 0xFF2C667A);
+        searchBg.setStroke(dp(1), 0x3D38BDF8);
         searchInput.setBackground(searchBg);
+
+        LinearLayout toolbar = new LinearLayout(activity);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(14), dp(8), dp(14), dp(8));
         LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
-        searchParams.bottomMargin = dp(6);
-        panel.addView(searchInput, searchParams);
+            0, dp(32), 1f);
+        searchParams.rightMargin = dp(8);
+        toolbar.addView(searchInput, searchParams);
+        toolbar.addView(activeCountText, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+        panel.addView(toolbar, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        View toolbarDivider = new View(activity);
+        toolbarDivider.setBackgroundColor(0x2438BDF8);
+        panel.addView(toolbarDivider, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+
+        panelScroll = new ScrollView(activity);
+        panelScroll.setFillViewport(false);
+        panelScroll.setClipToPadding(false);
+        panelScroll.setVerticalScrollBarEnabled(false);
+        panelScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        panelScroll.setBackgroundColor(Color.TRANSPARENT);
+        scrollContent = new LinearLayout(activity);
+        scrollContent.setOrientation(LinearLayout.VERTICAL);
+        scrollContent.setPadding(dp(12), dp(10), dp(12), dp(12));
+        panelScroll.addView(scrollContent, new ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        panel.addView(panelScroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
