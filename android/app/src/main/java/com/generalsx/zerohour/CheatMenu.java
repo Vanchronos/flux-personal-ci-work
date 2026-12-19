@@ -2137,8 +2137,9 @@ final class CheatMenu {
             }
             if (scrimView != null) {
                 if (powerMode) {
-                    GradientDrawable dimmer = new GradientDrawable(
-                        GradientDrawable.RADIAL_GRADIENT, new int[] { 0x2E190408, 0x6B7D081C });
+                    GradientDrawable dimmer = new GradientDrawable();
+                    dimmer.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+                    dimmer.setColors(new int[] { 0x2E190408, 0x6B7D081C });
                     dimmer.setGradientRadius(dp(420));
                     scrimView.setBackground(dimmer);
                 } else {
