@@ -603,7 +603,7 @@ final class CheatMenu {
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         downX = event.getRawX(); downY = event.getRawY();
-                        startLeft = params.leftMargin; startTop = params.topMargin;
+                        startLeft = panelRoot.getLeft(); startTop = panelRoot.getTop();
                         moved = false;
                         return true;
                     case MotionEvent.ACTION_MOVE:
@@ -613,6 +613,9 @@ final class CheatMenu {
                         if (moved) {
                             int maxLeft = Math.max(0, parent.getWidth() - panelRoot.getWidth());
                             int maxTop = Math.max(0, parent.getHeight() - panelRoot.getHeight());
+                            params.addRule(RelativeLayout.CENTER_IN_PARENT, 0);
+                            params.addRule(RelativeLayout.ALIGN_PARENT_LEFT, 0);
+                            params.addRule(RelativeLayout.ALIGN_PARENT_TOP, 0);
                             params.leftMargin = Math.max(0, Math.min(maxLeft, startLeft + (int) dx));
                             params.topMargin = Math.max(0, Math.min(maxTop, startTop + (int) dy));
                             panelRoot.setLayoutParams(params);
