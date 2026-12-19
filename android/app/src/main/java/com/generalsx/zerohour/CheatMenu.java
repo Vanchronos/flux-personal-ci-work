@@ -1314,13 +1314,11 @@ final class CheatMenu {
             row.setOn(turnOn);
             set(row.id, turnOn ? 1 : 0);
         }
-        setSpeedMult(newSpeed);
+        unitSpeedStepper.setValue(newSpeed, true);
         turretRangeSlider.setValue(newRange, true);
         turretDamageSlider.setValue(newDamage, true);
         turretFireSpeedSlider.setValue(newFire, true);
-        energyBonus = newEnergy;
-        set(SET_ENERGY_BONUS, energyBonus);
-        updateEnergyLabel();
+        energyBonusStepper.setValue(newEnergy, true);
         updateActiveCount();
         updateQuickToggleStates();
         updatePanelTheme();
@@ -1925,6 +1923,8 @@ final class CheatMenu {
         int flags = query(QUERY_FLAGS);
         energyBonus = query(QUERY_ENERGY_BONUS);
         speedMult = Math.max(SPEED_MULT_MIN, Math.min(SPEED_MULT_MAX, query(QUERY_SPEED_MULT)));
+        energyBonusStepper.setValue(energyBonus, false);
+        unitSpeedStepper.setValue(speedMult, false);
         maxMoney.setOn((flags & 1) != 0);
         freezeMoney.setOn((flags & 2) != 0);
         fastBuild.setOn((flags & 4) != 0);
@@ -1953,7 +1953,6 @@ final class CheatMenu {
         updateSpeedMultLabel();
         updateActiveCount();
         updateQuickToggleStates();
-        updateEnergyLabel();
         updatePanelTheme();
         if (searchInput != null) applySearchFilter(searchInput.getText().toString());
     }
