@@ -951,9 +951,18 @@ final class CheatMenu {
     }
 
 
-    /** A hand-drawn 1x..10x slider, independent of Android's theme-specific SeekBar styling. */
+    /** Default turret stepper configuration from the preview. */
     private ValueSlider addValueSlider(String title, int setId, int queryId) {
-        ValueSlider slider = new ValueSlider(title, setId, queryId);
+        return addValueSlider(title, setId, queryId, 1, 10, 1,
+            new int[] { 1, 3, 5, 10 }, false, false);
+    }
+
+    /** Creates the segmented hybrid stepper used by all five numeric controls. */
+    private ValueSlider addValueSlider(String title, int setId, int queryId,
+                                       int min, int max, int step, int[] jumps,
+                                       boolean powerValue, boolean speedValue) {
+        ValueSlider slider = new ValueSlider(title, setId, queryId, min, max, step,
+            jumps, powerValue, speedValue);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.topMargin = dp(3);
@@ -966,23 +975,41 @@ final class CheatMenu {
     private final class ValueSlider {
         final LinearLayout root;
         final TextView valueText;
-        final SliderTrack track;
+        final LinearLayout segmentBar;
+        final List<View> segmentViews = new ArrayList<>();
+        final List<Integer> segmentValues = new ArrayList<>();
+        final List<Float> segmentRatios = new ArrayList<>();
+        final List<TextView> quickChips = new ArrayList<>();
         final int setId;
         final int queryId;
-        final List<TextView> quickChips = new ArrayList<>();
-        int value = TURRET_MULT_MIN;
+        final int min;
+        final int max;
+        final int step;
+        final int[] jumps;
+        final boolean powerValue;
+        final boolean speedValue;
+        int value;
 
-        ValueSlider(String title, int setId, int queryId) {
+        ValueSlider(String title, int setId, int queryId, int min, int max, int step,
+                    int[] jumps, boolean powerValue, boolean speedValue) {
             this.setId = setId;
             this.queryId = queryId;
+            this.min = min;
+            this.max = max;
+            this.step = step;
+            this.jumps = jumps.clone();
+            this.powerValue = powerValue;
+            this.speedValue = speedValue;
+            this.value = min;
+
             root = new LinearLayout(activity);
             root.setOrientation(LinearLayout.VERTICAL);
-            root.setPadding(dp(10), dp(6), dp(10), dp(3));
+            root.setPadding(dp(10), dp(7), dp(10), dp(7));
             GradientDrawable background = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] { 0x3024CFE8, 0x18202E42 });
-            background.setCornerRadius(dp(9));
-            background.setStroke(dp(1), 0x553CC7E3);
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { 0x4D10253A, 0x35101B2B });
+            background.setCornerRadius(dp(10));
+            background.setStroke(dp(1), 0x3038BDF8);
             root.setBackground(background);
 
             LinearLayout header = new LinearLayout(activity);
@@ -990,74 +1017,149 @@ final class CheatMenu {
             header.setGravity(Gravity.CENTER_VERTICAL);
             TextView label = new TextView(activity);
             label.setText(title);
-            label.setTextColor(0xFFE8F5FA);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            label.setTypeface(Typeface.DEFAULT_BOLD);
+            label.setTextColor(0xFFDAEDF8);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             header.addView(label, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            valueText = makeChip("x1");
-            valueText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            setChipColor(valueText, COLOR_ACTION);
-            header.addView(valueText, new LinearLayout.LayoutParams(dp(58), dp(28)));
+            valueText = makeChip(formatValue(min));
+            valueText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            setChipColor(valueText, COLOR_BUTTON);
+            header.addView(valueText, new LinearLayout.LayoutParams(
+                dp(powerValue ? 78 : 54), dp(26)));
             root.addView(header);
 
             LinearLayout controls = new LinearLayout(activity);
             controls.setOrientation(LinearLayout.HORIZONTAL);
             controls.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams controlParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(26));
+            controlParams.topMargin = dp(6);
+            controlParams.bottomMargin = dp(6);
+
             TextView minus = makeChip("−");
+            minus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             minus.setContentDescription("Decrease " + title);
             setChipColor(minus, COLOR_BUTTON);
             minus.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { setValue(value - 1, true); }
+                @Override public void onClick(View v) { setValue(value - ValueSlider.this.step, true); }
             });
-            LinearLayout.LayoutParams stepParams = new LinearLayout.LayoutParams(dp(34), dp(32));
-            stepParams.rightMargin = dp(4);
-            controls.addView(minus, stepParams);
+            LinearLayout.LayoutParams stepButtonParams = new LinearLayout.LayoutParams(dp(34), dp(30));
+            stepButtonParams.rightMargin = dp(5);
+            controls.addView(minus, stepButtonParams);
 
-            track = new SliderTrack(this);
-            controls.addView(track, new LinearLayout.LayoutParams(0, dp(35), 1f));
+            segmentBar = new LinearLayout(activity);
+            segmentBar.setOrientation(LinearLayout.HORIZONTAL);
+            segmentBar.setGravity(Gravity.CENTER_VERTICAL);
+            int segmentCount = powerValue ? 10 : (max - min) / step + 1;
+            for (int i = 1; i <= segmentCount; i++) {
+                final int targetValue;
+                final float ratio = i / (float) segmentCount;
+                if (powerValue) {
+                    targetValue = Math.round((max * ratio) / step) * step;
+                } else {
+                    targetValue = min + (i - 1) * step;
+                }
+                View segment = new View(activity);
+                segment.setContentDescription(title + " " + formatValue(targetValue));
+                LinearLayout.LayoutParams segmentParams = new LinearLayout.LayoutParams(0,
+                    dp(22), 1f);
+                segmentParams.leftMargin = dp(1);
+                segmentParams.rightMargin = dp(1);
+                segmentBar.addView(segment, segmentParams);
+                segmentViews.add(segment);
+                segmentValues.add(targetValue);
+                segmentRatios.add(ratio);
+                segment.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (powerValue && value == targetValue) setValue(0, true);
+                        else setValue(targetValue, true);
+                    }
+                });
+            }
+            controls.addView(segmentBar, new LinearLayout.LayoutParams(0, dp(22), 1f));
 
             TextView plus = makeChip("+");
+            plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             plus.setContentDescription("Increase " + title);
             setChipColor(plus, COLOR_BUTTON);
             plus.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { setValue(value + 1, true); }
+                @Override public void onClick(View v) { setValue(value + ValueSlider.this.step, true); }
             });
-            LinearLayout.LayoutParams plusParams = new LinearLayout.LayoutParams(dp(34), dp(32));
-            plusParams.leftMargin = dp(4);
+            LinearLayout.LayoutParams plusParams = new LinearLayout.LayoutParams(dp(34), dp(30));
+            plusParams.leftMargin = dp(5);
             controls.addView(plus, plusParams);
-            root.addView(controls);
+            root.addView(controls, controlParams);
 
-            LinearLayout jumps = new LinearLayout(activity);
-            jumps.setOrientation(LinearLayout.HORIZONTAL);
-            jumps.setPadding(0, dp(1), 0, dp(3));
-            for (final int jump : new int[] { 1, 3, 5, 10 }) {
-                TextView chip = makeChip(jump + "x");
+            LinearLayout jumpsRow = new LinearLayout(activity);
+            jumpsRow.setOrientation(LinearLayout.HORIZONTAL);
+            jumpsRow.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            for (final int jump : this.jumps) {
+                TextView chip = makeChip(powerValue
+                    ? (jump == 0 ? "0" : "+" + jump)
+                    : jump + "x");
                 chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
-                LinearLayout.LayoutParams jumpParams = new LinearLayout.LayoutParams(0, dp(26), 1f);
+                LinearLayout.LayoutParams jumpParams = new LinearLayout.LayoutParams(
+                    0, dp(23), 1f);
                 jumpParams.leftMargin = dp(2);
                 jumpParams.rightMargin = dp(2);
-                jumps.addView(chip, jumpParams);
+                jumpsRow.addView(chip, jumpParams);
                 quickChips.add(chip);
                 chip.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) { setValue(jump, true); }
                 });
             }
-            root.addView(jumps);
-            setValue(TURRET_MULT_MIN, false);
+            root.addView(jumpsRow);
+            setValue(min, false);
+        }
+
+        private String formatValue(int next) {
+            if (powerValue) return next == 0 ? "0 kW" : "+" + next + " kW";
+            return next + "x";
         }
 
         void setValue(int next, boolean send) {
-            int clamped = Math.max(TURRET_MULT_MIN, Math.min(TURRET_MULT_MAX, next));
+            int clamped = Math.max(min, Math.min(max, next));
+            clamped = min + Math.round((clamped - min) / (float) step) * step;
+            clamped = Math.max(min, Math.min(max, clamped));
             boolean changed = clamped != value;
             value = clamped;
-            valueText.setText(value + "x");
-            valueText.setContentDescription("Current value " + value + " times");
-            track.invalidate();
-            for (int i = 0; i < quickChips.size(); i++) {
-                int jump = new int[] { 1, 3, 5, 10 }[i];
-                setChipColor(quickChips.get(i), value == jump ? COLOR_ON : COLOR_BUTTON);
+            valueText.setText(formatValue(value));
+            valueText.setContentDescription("Current value " + formatValue(value));
+            setChipColor(valueText, value > min ? COLOR_ON : COLOR_BUTTON);
+
+            for (int i = 0; i < segmentViews.size(); i++) {
+                int target = segmentValues.get(i);
+                boolean lit = powerValue ? value >= target && target > 0 : value >= target;
+                boolean high = lit && segmentRatios.get(i) >= 0.7f;
+                GradientDrawable segmentBg = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    lit
+                        ? (high
+                            ? new int[] { 0xFF34D399, 0xFF059669 }
+                            : new int[] { 0xFF22D3EE, 0xFF0D9488 })
+                        : new int[] { 0x8C182A3C, 0x80101B2B });
+                segmentBg.setCornerRadius(dp(4));
+                segmentBg.setStroke(dp(1), lit
+                    ? (high ? 0xB8A7F3D0 : 0xA8A5F3FC)
+                    : 0x336496B9);
+                segmentViews.get(i).setBackground(segmentBg);
             }
+            for (int i = 0; i < quickChips.size(); i++) {
+                int jump = jumps[i];
+                boolean active = value == jump;
+                GradientDrawable chipBg = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    active
+                        ? new int[] { 0xFF34D399, 0xFF059669 }
+                        : new int[] { 0x99101F30, 0x80101A28 });
+                chipBg.setCornerRadius(dp(6));
+                chipBg.setStroke(dp(1), active ? 0xFF34D399 : 0x3838BDF8);
+                quickChips.get(i).setBackground(chipBg);
+                quickChips.get(i).setTextColor(active ? 0xFF06211C : 0xFF8FB2C9);
+            }
+            if (powerValue) energyBonus = value;
+            if (speedValue) speedMult = value;
             if (send && changed) set(setId, value);
         }
     }
